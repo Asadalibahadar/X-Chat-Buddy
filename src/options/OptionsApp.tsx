@@ -39,6 +39,7 @@ import {
   resetSettings,
   saveSettings,
 } from "../utils/storage";
+import { normalizeApiKey } from "../utils/sanitize";
 
 export function OptionsApp() {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
@@ -236,7 +237,7 @@ export function OptionsApp() {
                     spellCheck={false}
                     value={activeProviderConfig.apiKey}
                     onChange={(e) => {
-                      const val = e.target.value;
+                      const val = normalizeApiKey(e.target.value);
                       const detected = detectProviderFromKey(val);
                       if (detected && detected !== settings.activeProvider) {
                         setSettings((prev) => ({

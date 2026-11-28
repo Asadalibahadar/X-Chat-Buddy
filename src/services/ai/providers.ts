@@ -1,5 +1,6 @@
 import { PROVIDER_CATALOG } from "../../constants/defaults";
 import type { ProviderConfig } from "../../types";
+import { normalizeApiKey } from "../../utils/sanitize";
 import type { BuiltPrompt } from "./promptEngine";
 
 export interface ProviderRequest {
@@ -30,8 +31,9 @@ class OpenAICompatibleAdapter implements AIProviderAdapter {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    if (config.apiKey.trim()) {
-      headers.Authorization = `Bearer ${config.apiKey.trim()}`;
+    const cleanKey = normalizeApiKey(config.apiKey);
+    if (cleanKey) {
+      headers.Authorization = `Bearer ${cleanKey}`;
     }
 
     const body: Record<string, unknown> = {

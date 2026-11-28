@@ -50,8 +50,12 @@ function classifyHttpError(status: number, bodyText: string): AIClientError {
   }
 
   if (status === 401 || status === 403) {
+    const isInvalidated = /invalidat|revok|expired/i.test(detail);
+    const hint = isInvalidated
+      ? " This key was revoked or invalidated by the provider — generate a new API key in your provider dashboard."
+      : " Double-check that the key is complete, active, and has not been revoked.";
     return new AIClientError(
-      `Authentication failed (${status}). Check your API key in Settings.${detail ? ` ${detail}` : ""}`,
+      `Authentication failed (${status}).${detail ? ` ${detail}` : ""}${hint}`,
       "AUTH",
       status
     );
