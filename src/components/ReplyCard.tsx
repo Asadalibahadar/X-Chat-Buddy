@@ -62,7 +62,7 @@ export function ReplyCard({
           value={reply.text}
           onChange={(e) => onUpdate(reply.id, e.target.value)}
           rows={3}
-          className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-[13px] leading-relaxed text-slate-900 focus:border-blue-600 focus:bg-white"
+          className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-[13px] leading-relaxed text-slate-900 focus:border-[#8b80f9] focus:bg-white"
         />
       ) : (
         <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-900">
@@ -104,7 +104,7 @@ export function ReplyCard({
             type="button"
             onClick={handleInsert}
             disabled={inserting}
-            className="ml-auto inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#8b80f9] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#7568f5] disabled:opacity-60"
           >
             <CornerDownLeft className="h-3.5 w-3.5" />
             {inserting ? "Inserting..." : "Insert"}

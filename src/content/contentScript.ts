@@ -34,83 +34,79 @@ function injectButtonStyles(): void {
       padding: 0;
       margin-left: 6px;
       border-radius: 9999px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(255, 255, 255, 0.94);
-      color: #0f172a;
+      border: 1px solid rgba(139, 128, 249, 0.45);
+      background: #ffffff;
+      color: #8b80f9;
       cursor: pointer;
       transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
       vertical-align: middle;
     }
     .${BTN_CLASS}:hover {
-      background: #eff6ff;
-      border-color: #2563eb;
-      color: #1d4ed8;
+      background: #f4f3ff;
+      border-color: #8b80f9;
+      color: #5346d8;
       transform: scale(1.05);
     }
     .${BTN_CLASS}:focus-visible {
-      outline: 2px solid #2563eb;
+      outline: 2px solid #8b80f9;
       outline-offset: 2px;
     }
     .${BTN_CLASS} svg {
-      width: 15px;
-      height: 15px;
+      width: 17px;
+      height: 17px;
       flex-shrink: 0;
     }
   `;
   document.head.appendChild(style);
 }
 
-function createSparkleIcon(size = 13): SVGSVGElement {
+function createEnvelopeReplySvg(size = 24, filledBg = true): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("viewBox", "0 0 36 36");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
   svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
 
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute(
+  if (filledBg) {
+    const bg = document.createElementNS(ns, "rect");
+    bg.setAttribute("width", "36");
+    bg.setAttribute("height", "36");
+    bg.setAttribute("rx", "9");
+    bg.setAttribute("fill", "#8B80F9");
+    svg.appendChild(bg);
+  }
+
+  const primary = filledBg ? "#FFFFFF" : "#8B80F9";
+  const secondary = filledBg ? "#8B80F9" : "#FFFFFF";
+
+  const env = document.createElementNS(ns, "rect");
+  env.setAttribute("x", "7");
+  env.setAttribute("y", "13");
+  env.setAttribute("width", "20");
+  env.setAttribute("height", "14");
+  env.setAttribute("rx", "2.5");
+  env.setAttribute("fill", primary);
+
+  const lines = document.createElementNS(ns, "path");
+  lines.setAttribute("d", "M8.5 14.5L17 20.5L25.5 14.5M8.5 25.5L14 20M25.5 25.5L20 20");
+  lines.setAttribute("stroke", secondary);
+  lines.setAttribute("stroke-width", "1.8");
+  lines.setAttribute("stroke-linecap", "round");
+  lines.setAttribute("stroke-linejoin", "round");
+
+  const arrow = document.createElementNS(ns, "path");
+  arrow.setAttribute(
     "d",
-    "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
+    "M29 17.5C29 12.2 25.2 9.2 20.2 9.2H19V6.8L14.2 10.6L19 14.4V12H20.2C23.5 12 26.2 13.8 26.2 17.5H29Z"
   );
-  svg.appendChild(path);
-  return svg;
-}
+  arrow.setAttribute("fill", primary);
+  arrow.setAttribute("stroke", secondary);
+  arrow.setAttribute("stroke-width", "1.2");
+  arrow.setAttribute("stroke-linejoin", "round");
 
-function createBrandBadgeSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 32 32");
-  svg.setAttribute("width", "24");
-  svg.setAttribute("height", "24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("aria-hidden", "true");
-
-  const rect = document.createElementNS(ns, "rect");
-  rect.setAttribute("width", "32");
-  rect.setAttribute("height", "32");
-  rect.setAttribute("rx", "9");
-  rect.setAttribute("fill", "#0F172A");
-
-  const bubble = document.createElementNS(ns, "path");
-  bubble.setAttribute(
-    "d",
-    "M9.5 10.5H22.5C23.6046 10.5 24.5 11.3954 24.5 12.5V19.5C24.5 20.6046 23.6046 21.5 22.5 21.5H14.5L10 24.5V21.5H9.5C8.39543 21.5 7.5 20.6046 7.5 19.5V12.5C7.5 11.3954 8.39543 10.5 9.5 10.5Z"
-  );
-  bubble.setAttribute("fill", "#FFFFFF");
-
-  const xMark = document.createElementNS(ns, "path");
-  xMark.setAttribute("d", "M12.5 14L19.5 18M19.5 14L12.5 18");
-  xMark.setAttribute("stroke", "#2563EB");
-  xMark.setAttribute("stroke-width", "2.2");
-  xMark.setAttribute("stroke-linecap", "round");
-
-  svg.append(rect, bubble, xMark);
+  svg.append(env, lines, arrow);
   return svg;
 }
 
@@ -143,19 +139,19 @@ function ensureComposerAnchor(): void {
       height: 38px;
       padding: 0;
       border-radius: 9999px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #d9d4ff;
       background: #ffffff;
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+      box-shadow: 0 3px 10px rgba(139, 128, 249, 0.28);
       cursor: pointer;
       transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
     }
     .anchor-btn:hover {
       transform: scale(1.06);
-      border-color: #2563eb;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      border-color: #8b80f9;
+      box-shadow: 0 4px 14px rgba(139, 128, 249, 0.4);
     }
     .anchor-btn:focus-visible {
-      outline: 2px solid #2563eb;
+      outline: 2px solid #8b80f9;
       outline-offset: 2px;
     }
   `;
@@ -165,7 +161,7 @@ function ensureComposerAnchor(): void {
   btn.className = "anchor-btn";
   btn.title = "X Chat Buddy: Generate 3 replies";
   btn.setAttribute("aria-label", "X Chat Buddy: Generate 3 replies");
-  btn.appendChild(createBrandBadgeSvg());
+  btn.appendChild(createEnvelopeReplySvg(24, true));
 
   btn.addEventListener("mousedown", (e) => {
     // Keep focus on X's reply composer
@@ -274,7 +270,7 @@ function injectButtonIntoArticle(article: HTMLElement): void {
   btn.className = BTN_CLASS;
   btn.title = "X Chat Buddy: Generate Reply";
   btn.setAttribute("aria-label", "Generate AI reply for this post");
-  btn.appendChild(createSparkleIcon(15));
+  btn.appendChild(createEnvelopeReplySvg(18, false));
 
   btn.addEventListener("click", async (e) => {
     e.preventDefault();

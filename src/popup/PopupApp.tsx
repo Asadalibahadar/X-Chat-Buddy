@@ -289,7 +289,7 @@ export function PopupApp() {
                           <button
                             type="button"
                             onClick={() => navigator.clipboard.writeText(r)}
-                            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-blue-600 hover:bg-blue-50"
+                            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-50"
                           >
                             Copy
                           </button>
@@ -337,7 +337,7 @@ export function PopupApp() {
                 <button
                   type="button"
                   onClick={() => setEditingPost((prev) => !prev)}
-                  className="text-[11px] font-medium text-blue-600 hover:underline"
+                  className="text-[11px] font-semibold text-brand-700 hover:underline"
                 >
                   {editingPost ? "Done" : "Edit text"}
                 </button>
@@ -372,7 +372,7 @@ export function PopupApp() {
               <button
                 type="button"
                 onClick={() => chrome.runtime.openOptionsPage()}
-                className="text-[11px] font-medium text-blue-600 hover:underline"
+                className="text-[11px] font-semibold text-brand-700 hover:underline"
               >
                 Change key
               </button>
@@ -645,7 +645,7 @@ export function PopupApp() {
               type="button"
               onClick={handleGenerate}
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-600 disabled:opacity-60"
             >
               {loading ? (
                 <>

@@ -96,7 +96,7 @@ const PANEL_STYLES = `
   select:focus-visible,
   input:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid #8b80f9;
     outline-offset: 2px;
   }
   .body {
@@ -162,7 +162,7 @@ const PANEL_STYLES = `
     border: none;
     border-radius: 9px;
     padding: 9px 12px;
-    background: #2563eb;
+    background: #8b80f9;
     color: #ffffff;
     font-size: 13px;
     font-weight: 600;
@@ -173,7 +173,7 @@ const PANEL_STYLES = `
     gap: 6px;
   }
   .primary-btn:hover:not(:disabled) {
-    background: #1d4ed8;
+    background: #7568f5;
   }
   .primary-btn:disabled {
     opacity: 0.6;
@@ -191,7 +191,7 @@ const PANEL_STYLES = `
   .link-btn {
     background: none;
     border: none;
-    color: #2563eb;
+    color: #5346d8;
     font-weight: 600;
     cursor: pointer;
     padding: 0;
@@ -252,13 +252,14 @@ const PANEL_STYLES = `
     border-color: #cbd5e1;
   }
   .action-btn.insert {
-    background: #2563eb;
-    border-color: #2563eb;
+    background: #8b80f9;
+    border-color: #8b80f9;
     color: #ffffff;
+    font-weight: 600;
     margin-left: auto;
   }
   .action-btn.insert:hover {
-    background: #1d4ed8;
+    background: #7568f5;
   }
   .notice {
     font-size: 11px;

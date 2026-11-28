@@ -9,11 +9,13 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          500: "#3b82f6",
-          600: "#2563eb",
-          700: "#1d4ed8"
+          50: "#f4f3ff",
+          100: "#ebe8ff",
+          200: "#d9d4ff",
+          500: "#8b80f9",
+          600: "#7568f5",
+          700: "#5346d8",
+          800: "#4338ca"
         }
       },
       fontFamily: {
