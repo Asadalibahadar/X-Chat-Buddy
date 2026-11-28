@@ -28,34 +28,32 @@ function injectButtonStyles(): void {
     .${BTN_CLASS} {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      height: 28px;
-      padding: 0 9px;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      padding: 0;
       margin-left: 6px;
       border-radius: 9999px;
       border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 12px;
-      font-weight: 500;
       cursor: pointer;
       transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
-      line-height: 1;
       vertical-align: middle;
     }
     .${BTN_CLASS}:hover {
       background: #eff6ff;
       border-color: #2563eb;
       color: #1d4ed8;
+      transform: scale(1.05);
     }
     .${BTN_CLASS}:focus-visible {
       outline: 2px solid #2563eb;
       outline-offset: 2px;
     }
     .${BTN_CLASS} svg {
-      width: 13px;
-      height: 13px;
+      width: 15px;
+      height: 15px;
       flex-shrink: 0;
     }
   `;
@@ -88,8 +86,8 @@ function createBrandBadgeSvg(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 32 32");
-  svg.setAttribute("width", "20");
-  svg.setAttribute("height", "20");
+  svg.setAttribute("width", "24");
+  svg.setAttribute("height", "24");
   svg.setAttribute("fill", "none");
   svg.setAttribute("aria-hidden", "true");
 
@@ -141,13 +139,13 @@ function ensureComposerAnchor(): void {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 32px;
-      height: 32px;
+      width: 38px;
+      height: 38px;
       padding: 0;
       border-radius: 9999px;
       border: 1px solid #cbd5e1;
       background: #ffffff;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
       cursor: pointer;
       transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
     }
@@ -248,8 +246,8 @@ function updateComposerAnchorPosition(): void {
   }
 
   // Position cleanly at the right side of the reply input row (Grammarly-style)
-  const top = Math.max(8, rect.top + Math.min(8, Math.max(0, (rect.height - 32) / 2)));
-  const left = Math.min(window.innerWidth - 44, rect.right - 36);
+  const top = Math.max(8, rect.top + Math.min(8, Math.max(0, (rect.height - 38) / 2)));
+  const left = Math.min(window.innerWidth - 50, rect.right - 44);
 
   anchorHost.style.top = `${Math.round(top)}px`;
   anchorHost.style.left = `${Math.round(left)}px`;
@@ -274,12 +272,9 @@ function injectButtonIntoArticle(article: HTMLElement): void {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = BTN_CLASS;
+  btn.title = "X Chat Buddy: Generate Reply";
   btn.setAttribute("aria-label", "Generate AI reply for this post");
-  btn.appendChild(createSparkleIcon(13));
-
-  const label = document.createElement("span");
-  label.textContent = "Generate Reply";
-  btn.appendChild(label);
+  btn.appendChild(createSparkleIcon(15));
 
   btn.addEventListener("click", async (e) => {
     e.preventDefault();

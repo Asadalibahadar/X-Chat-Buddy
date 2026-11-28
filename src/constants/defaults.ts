@@ -209,6 +209,7 @@ export const REPLY_TONES: ReplyTone[] = [
   "Agreeing",
   "Disagreeing",
   "Thought-provoking",
+  "Experienced / First-hand",
   "Professional",
   "Custom",
 ];

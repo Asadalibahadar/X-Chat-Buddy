@@ -25,6 +25,7 @@ export type ReplyTone =
   | "Agreeing"
   | "Disagreeing"
   | "Thought-provoking"
+  | "Experienced / First-hand"
   | "Professional"
   | "Custom";
 

@@ -37,7 +37,9 @@ export function buildHumanReplyPrompt(
   const toneText =
     customization.tone === "Custom" && customization.customTone?.trim()
       ? sanitizePlainText(customization.customTone, 200)
-      : customization.tone;
+      : customization.tone === "Experienced / First-hand"
+        ? "Experienced / First-hand (sound like someone who has personally worked through this in practice—grounded, practical, peer-to-peer insight without bragging or inventing fake stats)"
+        : customization.tone;
 
   const styleText =
     customization.style === "Custom instructions" && customization.customStyleInstructions?.trim()
