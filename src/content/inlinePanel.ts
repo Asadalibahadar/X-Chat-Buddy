@@ -341,6 +341,7 @@ export class InlineReplyPanel {
   private customization: ReplyCustomization = { ...DEFAULT_CUSTOMIZATION };
   private replies: GeneratedReply[] = [];
   private editingId: string | null = null;
+  private regeneratingId: string | null = null;
   private loading = false;
   private error: string | null = null;
   private statusMsg: string | null = null;
@@ -485,6 +486,41 @@ export class InlineReplyPanel {
       this.error = err instanceof Error ? err.message : "Unexpected error generating replies.";
     } finally {
       this.loading = false;
+      this.render();
+    }
+  }
+
+  private async handleRegenerateSingle(replyId: string): Promise<void> {
+    if (!this.currentPost || this.loading || this.regeneratingId) return;
+    this.regeneratingId = replyId;
+    this.error = null;
+    this.statusMsg = null;
+    this.render();
+
+    try {
+      const response = (await chrome.runtime.sendMessage({
+        type: "GENERATE_REPLIES",
+        payload: {
+          post: this.currentPost,
+          customization: {
+            ...this.customization,
+            variations: 1,
+          },
+        },
+      })) as RuntimeResponse<GeneratedReply[]>;
+
+      if (!response?.ok || !response.data || response.data.length === 0) {
+        this.error = response?.error || "Failed to regenerate reply.";
+      } else {
+        const replacement = response.data[0].text;
+        this.replies = this.replies.map((r) =>
+          r.id === replyId ? { ...r, text: replacement } : r
+        );
+      }
+    } catch (err) {
+      this.error = err instanceof Error ? err.message : "Unexpected error regenerating reply.";
+    } finally {
+      this.regeneratingId = null;
       this.render();
     }
   }
@@ -837,8 +873,10 @@ export class InlineReplyPanel {
         const regenBtn = document.createElement("button");
         regenBtn.type = "button";
         regenBtn.className = "action-btn";
-        regenBtn.textContent = "Regenerate";
-        regenBtn.addEventListener("click", () => this.handleGenerate());
+        const isThisRegenerating = this.regeneratingId === reply.id;
+        regenBtn.disabled = this.loading || Boolean(this.regeneratingId);
+        regenBtn.textContent = isThisRegenerating ? "Regenerating..." : "Regenerate";
+        regenBtn.addEventListener("click", () => this.handleRegenerateSingle(reply.id));
 
         const insertBtn = document.createElement("button");
         insertBtn.type = "button";

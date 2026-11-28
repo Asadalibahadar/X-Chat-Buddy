@@ -65,6 +65,7 @@ export function PopupApp() {
   const [replies, setReplies] = useState<GeneratedReply[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -154,6 +155,46 @@ export function PopupApp() {
       const updatedHistory = await getHistory();
       setHistory(updatedHistory);
     }
+  }
+
+  async function handleRegenerateSingle(replyId: string) {
+    if (!postText.trim() || loading || regeneratingId) return;
+    setRegeneratingId(replyId);
+    setError(null);
+    setStatusMessage(null);
+
+    const effectivePost: PostContext = postMeta
+      ? { ...postMeta, text: postText }
+      : {
+          authorName: "",
+          authorHandle: "",
+          text: postText,
+          links: [],
+          mediaDescriptions: [],
+        };
+
+    const res = await sendRuntimeMessage<GeneratedReply[]>({
+      type: "GENERATE_REPLIES",
+      payload: {
+        post: effectivePost,
+        customization: {
+          ...customization,
+          variations: 1,
+        },
+        providerOverride: providerId,
+        modelOverride: modelName,
+      },
+    });
+
+    setRegeneratingId(null);
+
+    if (!res.ok || !res.data || res.data.length === 0) {
+      setError(res.error || "Failed to regenerate reply.");
+      return;
+    }
+
+    const replacement = res.data[0].text;
+    setReplies((prev) => prev.map((r) => (r.id === replyId ? { ...r, text: replacement } : r)));
   }
 
   async function handleInsert(text: string) {
@@ -691,11 +732,12 @@ export function PopupApp() {
                     reply={reply}
                     index={idx}
                     canInsert={isOnX}
-                    isGenerating={loading}
+                    isGenerating={loading || Boolean(regeneratingId)}
+                    isRegenerating={regeneratingId === reply.id}
                     onUpdate={(id, text) =>
                       setReplies((prev) => prev.map((r) => (r.id === id ? { ...r, text } : r)))
                     }
-                    onRegenerate={handleGenerate}
+                    onRegenerate={handleRegenerateSingle}
                     onInsert={handleInsert}
                   />
                 ))}

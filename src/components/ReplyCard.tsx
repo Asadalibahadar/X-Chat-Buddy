@@ -8,9 +8,10 @@ interface ReplyCardProps {
   index: number;
   canInsert: boolean;
   onUpdate: (id: string, text: string) => void;
-  onRegenerate: () => void;
+  onRegenerate: (id: string) => void;
   onInsert: (text: string) => Promise<void>;
   isGenerating: boolean;
+  isRegenerating?: boolean;
 }
 
 export function ReplyCard({
@@ -21,6 +22,7 @@ export function ReplyCard({
   onRegenerate,
   onInsert,
   isGenerating,
+  isRegenerating = false,
 }: ReplyCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -91,12 +93,12 @@ export function ReplyCard({
 
         <button
           type="button"
-          onClick={onRegenerate}
-          disabled={isGenerating}
+          onClick={() => onRegenerate(reply.id)}
+          disabled={isGenerating || isRegenerating}
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isGenerating ? "animate-spin" : ""}`} />
-          Regenerate
+          <RefreshCw className={`h-3.5 w-3.5 ${isRegenerating ? "animate-spin" : ""}`} />
+          {isRegenerating ? "Regenerating..." : "Regenerate"}
         </button>
 
         {canInsert && (
