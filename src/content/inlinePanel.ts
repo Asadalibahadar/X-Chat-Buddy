@@ -48,6 +48,52 @@ const PANEL_STYLES = `
     flex-direction: column;
     overflow: hidden;
   }
+  .panel.minimal {
+    width: 340px;
+    max-height: min(440px, calc(100vh - 24px));
+    border-radius: 12px;
+  }
+  .panel.minimal .header {
+    padding: 7px 10px;
+  }
+  .panel.minimal .body {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .panel.minimal .field {
+    gap: 2px;
+  }
+  .panel.minimal select,
+  .panel.minimal input[type="text"] {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .panel.minimal .primary-btn {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .panel.minimal .replies-list {
+    gap: 5px;
+  }
+  .panel.minimal .reply-card {
+    padding: 7px 9px;
+    gap: 5px;
+    border-radius: 8px;
+  }
+  .panel.minimal .reply-text {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .panel.minimal .reply-meta {
+    font-size: 10px;
+  }
+  .panel.minimal .action-btn {
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+  .panel.minimal .notice {
+    font-size: 10px;
+  }
   .header {
     display: flex;
     align-items: center;
@@ -345,7 +391,7 @@ export class InlineReplyPanel {
       return;
     }
 
-    const panelWidth = Math.min(380, window.innerWidth - 24);
+    const panelWidth = Math.min(340, window.innerWidth - 24);
     const left = Math.max(12, Math.min(window.innerWidth - panelWidth - 12, this.anchorRect.right - panelWidth));
     const spaceBelow = window.innerHeight - this.anchorRect.bottom - 16;
     const spaceAbove = this.anchorRect.top - 16;
@@ -428,7 +474,7 @@ export class InlineReplyPanel {
     root.replaceChildren();
 
     const panel = document.createElement("section");
-    panel.className = "panel";
+    panel.className = this.minimalMode ? "panel minimal" : "panel";
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", "X Chat Buddy Reply Generator");
 
