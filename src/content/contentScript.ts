@@ -133,7 +133,8 @@ function ensureComposerAnchor(): void {
     lastSelectedArticle = article;
     const post = extractPostContext(article);
     await chrome.runtime.sendMessage({ type: "SET_ACTIVE_POST", payload: post }).catch(() => {});
-    await panel.openMinimalAutoReply(post, article, composer);
+    const iconRect = btn.getBoundingClientRect();
+    await panel.openMinimalComposerPanel(post, article, composer, iconRect);
   });
 
   shadow.append(style, btn);

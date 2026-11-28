@@ -275,6 +275,7 @@ export class InlineReplyPanel {
   private currentArticle: HTMLElement | null = null;
   private targetComposer: HTMLElement | null = null;
   private minimalMode = false;
+  private anchorRect: DOMRect | null = null;
   private settings: ExtensionSettings | null = null;
   private presets: FavoriteStylePreset[] = [];
   private customization: ReplyCustomization = { ...DEFAULT_CUSTOMIZATION };
@@ -289,6 +290,7 @@ export class InlineReplyPanel {
     this.currentArticle = article;
     this.targetComposer = null;
     this.minimalMode = false;
+    this.anchorRect = null;
     this.replies = [];
     this.error = null;
     this.statusMsg = null;
@@ -300,18 +302,21 @@ export class InlineReplyPanel {
     this.customization = { ...settings.defaults };
 
     this.ensureMounted();
+    this.applyHostPosition();
     this.render();
   }
 
-  async openMinimalAutoReply(
+  async openMinimalComposerPanel(
     post: PostContext,
     article: HTMLElement | null,
-    composerEl: HTMLElement | null
+    composerEl: HTMLElement | null,
+    anchorRect?: DOMRect
   ): Promise<void> {
     this.currentPost = post;
     this.currentArticle = article;
     this.targetComposer = composerEl;
     this.minimalMode = true;
+    this.anchorRect = anchorRect ?? null;
     this.replies = [];
     this.error = null;
     this.statusMsg = null;
@@ -326,8 +331,35 @@ export class InlineReplyPanel {
     };
 
     this.ensureMounted();
+    this.applyHostPosition();
     this.render();
-    await this.handleGenerate();
+  }
+
+  private applyHostPosition(): void {
+    if (!this.host) return;
+    if (!this.anchorRect) {
+      this.host.style.left = "";
+      this.host.style.top = "";
+      this.host.style.right = "20px";
+      this.host.style.bottom = "20px";
+      return;
+    }
+
+    const panelWidth = Math.min(380, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(window.innerWidth - panelWidth - 12, this.anchorRect.right - panelWidth));
+    const spaceBelow = window.innerHeight - this.anchorRect.bottom - 16;
+    const spaceAbove = this.anchorRect.top - 16;
+
+    this.host.style.right = "auto";
+    this.host.style.left = `${Math.round(left)}px`;
+
+    if (spaceBelow >= 240 || spaceBelow >= spaceAbove) {
+      this.host.style.bottom = "auto";
+      this.host.style.top = `${Math.round(Math.min(window.innerHeight - 220, this.anchorRect.bottom + 8))}px`;
+    } else {
+      this.host.style.top = "auto";
+      this.host.style.bottom = `${Math.round(Math.max(12, window.innerHeight - this.anchorRect.top + 8))}px`;
+    }
   }
 
   close(): void {
@@ -450,6 +482,32 @@ export class InlineReplyPanel {
     // Body
     const body = document.createElement("div");
     body.className = "body";
+
+    if (this.minimalMode) {
+      body.appendChild(
+        this.buildSelectField("Reply Tone", REPLY_TONES, this.customization.tone, (val) => {
+          this.customization.tone = val as ReplyCustomization["tone"];
+          this.render();
+        })
+      );
+
+      if (this.customization.tone === "Custom") {
+        const customToneField = document.createElement("div");
+        customToneField.className = "field";
+        const customToneLabel = document.createElement("label");
+        customToneLabel.className = "label";
+        customToneLabel.textContent = "Custom Tone";
+        const customToneInput = document.createElement("input");
+        customToneInput.type = "text";
+        customToneInput.placeholder = "e.g., Curious and grounded";
+        customToneInput.value = this.customization.customTone ?? "";
+        customToneInput.addEventListener("input", () => {
+          this.customization.customTone = customToneInput.value;
+        });
+        customToneField.append(customToneLabel, customToneInput);
+        body.appendChild(customToneField);
+      }
+    }
 
     if (!this.minimalMode) {
       // Post preview
