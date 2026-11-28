@@ -272,6 +272,8 @@ export class InlineReplyPanel {
   private shadow: ShadowRoot | null = null;
   private currentPost: PostContext | null = null;
   private currentArticle: HTMLElement | null = null;
+  private targetComposer: HTMLElement | null = null;
+  private minimalMode = false;
   private settings: ExtensionSettings | null = null;
   private presets: FavoriteStylePreset[] = [];
   private customization: ReplyCustomization = { ...DEFAULT_CUSTOMIZATION };
@@ -284,6 +286,8 @@ export class InlineReplyPanel {
   async open(post: PostContext, article: HTMLElement | null): Promise<void> {
     this.currentPost = post;
     this.currentArticle = article;
+    this.targetComposer = null;
+    this.minimalMode = false;
     this.replies = [];
     this.error = null;
     this.statusMsg = null;
@@ -296,6 +300,33 @@ export class InlineReplyPanel {
 
     this.ensureMounted();
     this.render();
+  }
+
+  async openMinimalAutoReply(
+    post: PostContext,
+    article: HTMLElement | null,
+    composerEl: HTMLElement | null
+  ): Promise<void> {
+    this.currentPost = post;
+    this.currentArticle = article;
+    this.targetComposer = composerEl;
+    this.minimalMode = true;
+    this.replies = [];
+    this.error = null;
+    this.statusMsg = null;
+    this.editingId = null;
+
+    const [settings, presets] = await Promise.all([getSettings(), getPresets()]);
+    this.settings = settings;
+    this.presets = presets;
+    this.customization = {
+      ...settings.defaults,
+      variations: 3,
+    };
+
+    this.ensureMounted();
+    this.render();
+    await this.handleGenerate();
   }
 
   close(): void {
@@ -395,9 +426,14 @@ export class InlineReplyPanel {
     const settingsBtn = document.createElement("button");
     settingsBtn.type = "button";
     settingsBtn.className = "icon-btn";
-    settingsBtn.textContent = "Settings";
+    settingsBtn.textContent = this.minimalMode ? "Customize" : "Settings";
     settingsBtn.addEventListener("click", () => {
-      chrome.runtime.sendMessage({ type: "OPEN_OPTIONS" });
+      if (this.minimalMode) {
+        this.minimalMode = false;
+        this.render();
+      } else {
+        chrome.runtime.sendMessage({ type: "OPEN_OPTIONS" });
+      }
     });
 
     const closeBtn = document.createElement("button");
@@ -414,156 +450,165 @@ export class InlineReplyPanel {
     const body = document.createElement("div");
     body.className = "body";
 
-    // Post preview
-    const preview = document.createElement("div");
-    preview.className = "post-preview";
-    const author = document.createElement("div");
-    author.className = "post-author";
-    author.textContent =
-      [this.currentPost.authorName, this.currentPost.authorHandle].filter(Boolean).join(" ") ||
-      "Selected X Post";
-    const snippet = document.createElement("div");
-    snippet.className = "post-snippet";
-    snippet.textContent =
-      this.currentPost.text ||
-      this.currentPost.quotedPost?.text ||
-      "(No readable post text detected)";
-    preview.append(author, snippet);
-    body.appendChild(preview);
+    if (!this.minimalMode) {
+      // Post preview
+      const preview = document.createElement("div");
+      preview.className = "post-preview";
+      const author = document.createElement("div");
+      author.className = "post-author";
+      author.textContent =
+        [this.currentPost.authorName, this.currentPost.authorHandle].filter(Boolean).join(" ") ||
+        "Selected X Post";
+      const snippet = document.createElement("div");
+      snippet.className = "post-snippet";
+      snippet.textContent =
+        this.currentPost.text ||
+        this.currentPost.quotedPost?.text ||
+        "(No readable post text detected)";
+      preview.append(author, snippet);
+      body.appendChild(preview);
 
-    // Presets if any
-    if (this.presets.length > 0) {
-      const presetField = document.createElement("div");
-      presetField.className = "field";
-      const presetLabel = document.createElement("label");
-      presetLabel.className = "label";
-      presetLabel.textContent = "Saved Style Preset";
-      const presetSelect = document.createElement("select");
-      const emptyOpt = document.createElement("option");
-      emptyOpt.value = "";
-      emptyOpt.textContent = "Choose a saved style...";
-      presetSelect.appendChild(emptyOpt);
-      for (const p of this.presets) {
-        const opt = document.createElement("option");
-        opt.value = p.id;
-        opt.textContent = p.name;
-        presetSelect.appendChild(opt);
+      // Presets if any
+      if (this.presets.length > 0) {
+        const presetField = document.createElement("div");
+        presetField.className = "field";
+        const presetLabel = document.createElement("label");
+        presetLabel.className = "label";
+        presetLabel.textContent = "Saved Style Preset";
+        const presetSelect = document.createElement("select");
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "Choose a saved style...";
+        presetSelect.appendChild(emptyOpt);
+        for (const p of this.presets) {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = p.name;
+          presetSelect.appendChild(opt);
+        }
+        presetSelect.addEventListener("change", () => {
+          const found = this.presets.find((p) => p.id === presetSelect.value);
+          if (found) {
+            this.customization = { ...found.customization };
+            this.render();
+          }
+        });
+        presetField.append(presetLabel, presetSelect);
+        body.appendChild(presetField);
       }
-      presetSelect.addEventListener("change", () => {
-        const found = this.presets.find((p) => p.id === presetSelect.value);
-        if (found) {
-          this.customization = { ...found.customization };
+
+      // Tone + Style
+      const row1 = document.createElement("div");
+      row1.className = "grid-2";
+
+      row1.appendChild(
+        this.buildSelectField("Sentiment / Tone", REPLY_TONES, this.customization.tone, (val) => {
+          this.customization.tone = val as ReplyCustomization["tone"];
           this.render();
-        }
+        })
+      );
+      row1.appendChild(
+        this.buildSelectField("Writing Style", WRITING_STYLES, this.customization.style, (val) => {
+          this.customization.style = val as ReplyCustomization["style"];
+          this.render();
+        })
+      );
+      body.appendChild(row1);
+
+      // Length + Emoji
+      const row2 = document.createElement("div");
+      row2.className = "grid-2";
+      row2.appendChild(
+        this.buildSelectField(
+          "Length",
+          LENGTH_PRESETS.map((l) => ({ value: l.id, label: `${l.label} (${l.range})` })),
+          this.customization.lengthPreset,
+          (val) => {
+            this.customization.lengthPreset = val as ReplyCustomization["lengthPreset"];
+            this.render();
+          }
+        )
+      );
+      row2.appendChild(
+        this.buildSelectField(
+          "Emoji Usage",
+          EMOJI_OPTIONS.map((e) => ({ value: e.id, label: e.label })),
+          this.customization.emojiUsage,
+          (val) => {
+            this.customization.emojiUsage = val as ReplyCustomization["emojiUsage"];
+          }
+        )
+      );
+      body.appendChild(row2);
+
+      // Language + Variations
+      const row3 = document.createElement("div");
+      row3.className = "grid-2";
+      row3.appendChild(
+        this.buildSelectField("Language", LANGUAGE_OPTIONS, this.customization.language, (val) => {
+          this.customization.language = val;
+        })
+      );
+      row3.appendChild(
+        this.buildSelectField(
+          "Variations",
+          ["1", "2", "3", "4", "5"].map((n) => ({
+            value: n,
+            label: `${n} ${n === "1" ? "reply" : "replies"}`,
+          })),
+          String(this.customization.variations),
+          (val) => {
+            this.customization.variations = Number(val);
+          }
+        )
+      );
+      body.appendChild(row3);
+
+      if (this.customization.lengthPreset === "custom") {
+        const wcField = document.createElement("div");
+        wcField.className = "field";
+        const wcLabel = document.createElement("label");
+        wcLabel.className = "label";
+        wcLabel.textContent = "Target Word Count";
+        const wcInput = document.createElement("input");
+        wcInput.type = "number";
+        wcInput.min = "5";
+        wcInput.max = "120";
+        wcInput.value = String(this.customization.customWordCount ?? 20);
+        wcInput.addEventListener("input", () => {
+          this.customization.customWordCount = Number(wcInput.value) || 20;
+        });
+        wcField.append(wcLabel, wcInput);
+        body.appendChild(wcField);
+      }
+
+      // Personal context
+      const ctxField = document.createElement("div");
+      ctxField.className = "field";
+      const ctxLabel = document.createElement("label");
+      ctxLabel.className = "label";
+      ctxLabel.textContent = "Optional Context / Instructions";
+      const ctxInput = document.createElement("input");
+      ctxInput.type = "text";
+      ctxInput.placeholder = "e.g., Mention our open-source approach, keep it understated...";
+      ctxInput.value = this.customization.personalContext ?? "";
+      ctxInput.addEventListener("input", () => {
+        this.customization.personalContext = ctxInput.value;
       });
-      presetField.append(presetLabel, presetSelect);
-      body.appendChild(presetField);
+      ctxField.append(ctxLabel, ctxInput);
+      body.appendChild(ctxField);
     }
 
-    // Tone + Style
-    const row1 = document.createElement("div");
-    row1.className = "grid-2";
-
-    row1.appendChild(
-      this.buildSelectField("Sentiment / Tone", REPLY_TONES, this.customization.tone, (val) => {
-        this.customization.tone = val as ReplyCustomization["tone"];
-        this.render();
-      })
-    );
-    row1.appendChild(
-      this.buildSelectField("Writing Style", WRITING_STYLES, this.customization.style, (val) => {
-        this.customization.style = val as ReplyCustomization["style"];
-        this.render();
-      })
-    );
-    body.appendChild(row1);
-
-    // Length + Emoji
-    const row2 = document.createElement("div");
-    row2.className = "grid-2";
-    row2.appendChild(
-      this.buildSelectField(
-        "Length",
-        LENGTH_PRESETS.map((l) => ({ value: l.id, label: `${l.label} (${l.range})` })),
-        this.customization.lengthPreset,
-        (val) => {
-          this.customization.lengthPreset = val as ReplyCustomization["lengthPreset"];
-          this.render();
-        }
-      )
-    );
-    row2.appendChild(
-      this.buildSelectField(
-        "Emoji Usage",
-        EMOJI_OPTIONS.map((e) => ({ value: e.id, label: e.label })),
-        this.customization.emojiUsage,
-        (val) => {
-          this.customization.emojiUsage = val as ReplyCustomization["emojiUsage"];
-        }
-      )
-    );
-    body.appendChild(row2);
-
-    // Language + Variations
-    const row3 = document.createElement("div");
-    row3.className = "grid-2";
-    row3.appendChild(
-      this.buildSelectField("Language", LANGUAGE_OPTIONS, this.customization.language, (val) => {
-        this.customization.language = val;
-      })
-    );
-    row3.appendChild(
-      this.buildSelectField(
-        "Variations",
-        ["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: `${n} ${n === "1" ? "reply" : "replies"}` })),
-        String(this.customization.variations),
-        (val) => {
-          this.customization.variations = Number(val);
-        }
-      )
-    );
-    body.appendChild(row3);
-
-    if (this.customization.lengthPreset === "custom") {
-      const wcField = document.createElement("div");
-      wcField.className = "field";
-      const wcLabel = document.createElement("label");
-      wcLabel.className = "label";
-      wcLabel.textContent = "Target Word Count";
-      const wcInput = document.createElement("input");
-      wcInput.type = "number";
-      wcInput.min = "5";
-      wcInput.max = "120";
-      wcInput.value = String(this.customization.customWordCount ?? 20);
-      wcInput.addEventListener("input", () => {
-        this.customization.customWordCount = Number(wcInput.value) || 20;
-      });
-      wcField.append(wcLabel, wcInput);
-      body.appendChild(wcField);
-    }
-
-    // Personal context
-    const ctxField = document.createElement("div");
-    ctxField.className = "field";
-    const ctxLabel = document.createElement("label");
-    ctxLabel.className = "label";
-    ctxLabel.textContent = "Optional Context / Instructions";
-    const ctxInput = document.createElement("input");
-    ctxInput.type = "text";
-    ctxInput.placeholder = "e.g., Mention our open-source approach, keep it understated...";
-    ctxInput.value = this.customization.personalContext ?? "";
-    ctxInput.addEventListener("input", () => {
-      this.customization.personalContext = ctxInput.value;
-    });
-    ctxField.append(ctxLabel, ctxInput);
-    body.appendChild(ctxField);
-
-    // Generate button
+    // Generate / Regenerate button
     const genBtn = document.createElement("button");
     genBtn.type = "button";
     genBtn.className = "primary-btn";
     genBtn.disabled = this.loading;
-    genBtn.textContent = this.loading ? "Generating natural replies..." : "Generate Reply";
+    genBtn.textContent = this.loading
+      ? "Generating 3 replies..."
+      : this.minimalMode && this.replies.length > 0
+        ? "Regenerate 3 Replies"
+        : "Generate Reply";
     genBtn.addEventListener("click", () => this.handleGenerate());
     body.appendChild(genBtn);
 
@@ -672,7 +717,8 @@ export class InlineReplyPanel {
           const res = await insertReplyIntoXComposer(
             reply.text,
             this.currentPost?.postId,
-            this.currentArticle
+            this.currentArticle,
+            this.targetComposer
           );
           if (res.ok) {
             this.statusMsg = "Inserted into X reply box. Review and post when ready.";

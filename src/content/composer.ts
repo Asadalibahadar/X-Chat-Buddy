@@ -104,9 +104,10 @@ function writeTextToDraftJs(editor: HTMLElement, text: string): boolean {
 export async function insertReplyIntoXComposer(
   text: string,
   postId?: string,
-  explicitArticle?: HTMLElement | null
+  explicitArticle?: HTMLElement | null,
+  explicitComposer?: HTMLElement | null
 ): Promise<{ ok: boolean; error?: string }> {
-  let composer = findComposerInput();
+  let composer = explicitComposer?.isConnected ? explicitComposer : findComposerInput();
 
   if (!composer) {
     const article = explicitArticle ?? findTargetArticle(postId);

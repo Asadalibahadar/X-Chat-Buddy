@@ -184,3 +184,12 @@ export function findPrimaryPostOnScreen(): HTMLElement | null {
 
   return best;
 }
+
+export function findPostForComposer(composerEl: HTMLElement): HTMLElement | null {
+  const dialog = composerEl.closest<HTMLElement>('[role="dialog"]');
+  if (dialog) {
+    const tweetInDialog = dialog.querySelector<HTMLElement>('article[data-testid="tweet"]');
+    if (tweetInDialog) return tweetInDialog;
+  }
+  return findPrimaryPostOnScreen();
+}

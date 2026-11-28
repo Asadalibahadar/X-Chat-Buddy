@@ -2,10 +2,16 @@ import type { RuntimeMessage } from "../types";
 import { getSettings } from "../utils/storage";
 import { insertReplyIntoXComposer } from "./composer";
 import { InlineReplyPanel } from "./inlinePanel";
-import { extractPostContext, findPrimaryPostOnScreen } from "./xSelectors";
+import {
+  extractPostContext,
+  findPostForComposer,
+  findPrimaryPostOnScreen,
+} from "./xSelectors";
 
 const INJECTED_ATTR = "data-xrb-injected";
+const COMPOSER_INJECTED_ATTR = "data-xrb-composer-injected";
 const BTN_CLASS = "xrb-generate-reply-btn";
+const COMPOSER_BTN_CLASS = "xrb-composer-icon-btn";
 
 const panel = new InlineReplyPanel();
 let lastSelectedArticle: HTMLElement | null = null;
@@ -48,6 +54,34 @@ function injectButtonStyles(): void {
       width: 13px;
       height: 13px;
       flex-shrink: 0;
+    }
+    .${COMPOSER_BTN_CLASS} {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      margin-left: 4px;
+      border-radius: 9999px;
+      border: 1px solid rgba(37, 99, 235, 0.28);
+      background: #ffffff;
+      color: #2563eb;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+      flex-shrink: 0;
+    }
+    .${COMPOSER_BTN_CLASS}:hover {
+      background: #eff6ff;
+      border-color: #2563eb;
+      transform: scale(1.05);
+    }
+    .${COMPOSER_BTN_CLASS}:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+    .${COMPOSER_BTN_CLASS} svg {
+      width: 16px;
+      height: 16px;
     }
   `;
   document.head.appendChild(style);
@@ -119,32 +153,105 @@ function injectButtonIntoArticle(article: HTMLElement): void {
 }
 
 let pendingArticles = new Set<HTMLElement>();
+let pendingComposers = new Set<HTMLElement>();
 let rafScheduled = false;
 
+function injectComposerIconButton(composerEl: HTMLElement): void {
+  if (composerEl.getAttribute(COMPOSER_INJECTED_ATTR) === "true") return;
+
+  const container =
+    composerEl.closest<HTMLElement>('[role="dialog"]') ??
+    composerEl.closest<HTMLElement>('[data-testid="primaryColumn"]') ??
+    document.body;
+
+  const toolbar =
+    composerEl.closest<HTMLElement>('div')?.parentElement?.parentElement?.querySelector<HTMLElement>('[data-testid="toolBar"]') ??
+    container.querySelector<HTMLElement>('[data-testid="toolBar"]');
+
+  const replySubmitBtn =
+    container.querySelector<HTMLElement>('[data-testid="tweetButton"]') ??
+    container.querySelector<HTMLElement>('[data-testid="tweetButtonInline"]');
+
+  const targetRow =
+    toolbar?.querySelector<HTMLElement>('[data-testid="ScrollSnap-List"]') ??
+    toolbar ??
+    replySubmitBtn?.parentElement;
+
+  if (!targetRow) return;
+  if (targetRow.querySelector(`.${COMPOSER_BTN_CLASS}`)) {
+    composerEl.setAttribute(COMPOSER_INJECTED_ATTR, "true");
+    return;
+  }
+
+  const iconBtn = document.createElement("button");
+  iconBtn.type = "button";
+  iconBtn.className = COMPOSER_BTN_CLASS;
+  iconBtn.title = "X Chat Buddy: Generate 3 replies";
+  iconBtn.setAttribute("aria-label", "X Chat Buddy: Generate 3 replies");
+  iconBtn.appendChild(createSparkleIcon());
+
+  iconBtn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const article = findPostForComposer(composerEl);
+    if (!article) return;
+    lastSelectedArticle = article;
+    const post = extractPostContext(article);
+    await chrome.runtime.sendMessage({ type: "SET_ACTIVE_POST", payload: post }).catch(() => {});
+    await panel.openMinimalAutoReply(post, article, composerEl);
+  });
+
+  if (replySubmitBtn && replySubmitBtn.parentElement === targetRow) {
+    replySubmitBtn.insertAdjacentElement("beforebegin", iconBtn);
+  } else {
+    targetRow.appendChild(iconBtn);
+  }
+
+  composerEl.setAttribute(COMPOSER_INJECTED_ATTR, "true");
+}
+
 function scheduleBatchInjection(): void {
-  if (rafScheduled || !autoInjectEnabled) return;
+  if (rafScheduled) return;
   rafScheduled = true;
 
   requestAnimationFrame(() => {
     rafScheduled = false;
-    const batch = Array.from(pendingArticles).slice(0, 15);
-    for (const article of batch) {
-      pendingArticles.delete(article);
-      injectButtonIntoArticle(article);
+    if (autoInjectEnabled) {
+      const batch = Array.from(pendingArticles).slice(0, 15);
+      for (const article of batch) {
+        pendingArticles.delete(article);
+        injectButtonIntoArticle(article);
+      }
+    } else {
+      pendingArticles.clear();
     }
-    if (pendingArticles.size > 0) {
+
+    const composerBatch = Array.from(pendingComposers).slice(0, 10);
+    for (const composer of composerBatch) {
+      pendingComposers.delete(composer);
+      injectComposerIconButton(composer);
+    }
+
+    if ((autoInjectEnabled && pendingArticles.size > 0) || pendingComposers.size > 0) {
       scheduleBatchInjection();
     }
   });
 }
 
 function scanForTweets(root: ParentNode = document): void {
-  if (!autoInjectEnabled) return;
-  const articles = root.querySelectorAll<HTMLElement>(`article[data-testid="tweet"]:not([${INJECTED_ATTR}])`);
-  for (const article of articles) {
-    pendingArticles.add(article);
+  if (autoInjectEnabled) {
+    const articles = root.querySelectorAll<HTMLElement>(`article[data-testid="tweet"]:not([${INJECTED_ATTR}])`);
+    for (const article of articles) {
+      pendingArticles.add(article);
+    }
   }
-  if (pendingArticles.size > 0) {
+  const composers = root.querySelectorAll<HTMLElement>(
+    `[data-testid="tweetTextarea_0"][contenteditable="true"]:not([${COMPOSER_INJECTED_ATTR}])`
+  );
+  for (const composer of composers) {
+    pendingComposers.add(composer);
+  }
+  if ((autoInjectEnabled && pendingArticles.size > 0) || pendingComposers.size > 0) {
     scheduleBatchInjection();
   }
 }
@@ -166,19 +273,20 @@ async function init(): Promise<void> {
   }
 
   const observer = new MutationObserver((mutations) => {
-    if (!autoInjectEnabled) return;
     for (const m of mutations) {
       for (const node of m.addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         const el = node as HTMLElement;
-        if (el.matches?.('article[data-testid="tweet"]')) {
+        if (autoInjectEnabled && el.matches?.('article[data-testid="tweet"]')) {
           pendingArticles.add(el);
-        } else {
-          scanForTweets(el);
         }
+        if (el.matches?.(`[data-testid="tweetTextarea_0"][contenteditable="true"]`)) {
+          pendingComposers.add(el);
+        }
+        scanForTweets(el);
       }
     }
-    if (pendingArticles.size > 0) {
+    if ((autoInjectEnabled && pendingArticles.size > 0) || pendingComposers.size > 0) {
       scheduleBatchInjection();
     }
   });
