@@ -113,9 +113,22 @@ export function OptionsApp() {
 
     setTesting(false);
     if (res.ok && res.data) {
+      const resolvedModel = res.data.model;
+      const updated: ExtensionSettings = {
+        ...settings,
+        providers: {
+          ...settings.providers,
+          [settings.activeProvider]: {
+            ...settings.providers[settings.activeProvider],
+            model: resolvedModel,
+          },
+        },
+      };
+      setSettings(updated);
+      await saveSettings(updated);
       setTestResult({
         ok: true,
-        message: `Connected to ${providerMeta.label} (${res.data.model}) in ${res.data.latencyMs}ms.`,
+        message: `Connected! Provider: ${providerMeta.label} · Model: ${resolvedModel} (${res.data.latencyMs}ms)`,
       });
     } else {
       setTestResult({
@@ -173,177 +186,92 @@ export function OptionsApp() {
         </header>
 
         <form onSubmit={handleSave} className="space-y-6">
-          {/* 1. AI Provider & API Key Configuration */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">AI Provider & Model</h2>
-              <p className="text-xs text-slate-500">
-                API keys are stored locally in Chrome Storage and sent only to your chosen provider.
-              </p>
-            </div>
-
-            <fieldset>
-              <legend className="mb-2 text-xs font-semibold text-slate-700">Active Provider</legend>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {Object.values(PROVIDER_CATALOG).map((meta) => {
-                  const selected = settings.activeProvider === meta.id;
-                  return (
-                    <label
-                      key={meta.id}
-                      className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
-                        selected
-                          ? "border-blue-600 bg-blue-50/50"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="activeProvider"
-                        value={meta.id}
-                        checked={selected}
-                        onChange={() => {
-                          setSettings((prev) => ({ ...prev, activeProvider: meta.id }));
-                          setTestResult(null);
-                        }}
-                        className="mt-0.5 accent-blue-600"
-                      />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium text-slate-900">{meta.label}</span>
-                          {meta.freeTier && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                              Free tier
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500">{meta.description}</div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* 1. API Key Configuration (Auto-detects Provider & Model) */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <label htmlFor="api-key-input" className="mb-1 block text-xs font-semibold text-slate-700">
-                  {providerMeta.label} API Key
-                </label>
-                <div className="relative flex items-center">
-                  <input
-                    id="api-key-input"
-                    type={showKey ? "text" : "password"}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={activeProviderConfig.apiKey}
-                    onChange={(e) => {
-                      const val = normalizeApiKey(e.target.value);
-                      const detected = detectProviderFromKey(val);
-                      if (detected && detected !== settings.activeProvider) {
-                        setSettings((prev) => ({
-                          ...prev,
-                          activeProvider: detected,
-                          providers: {
-                            ...prev.providers,
-                            [detected]: {
-                              ...prev.providers[detected],
-                              apiKey: val,
-                            },
-                          },
-                        }));
-                        setSavedNotice(`Auto-detected ${PROVIDER_CATALOG[detected].label} key.`);
-                        setTimeout(() => setSavedNotice(null), 2500);
-                      } else {
-                        updateProviderField(settings.activeProvider, "apiKey", val);
-                      }
-                    }}
-                    placeholder={providerMeta.keyPlaceholder}
-                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 text-sm text-slate-900"
-                  />
-                  <button
-                    type="button"
-                    aria-pressed={showKey}
-                    aria-label={showKey ? "Hide API key" : "Show API key"}
-                    onClick={() => setShowKey((prev) => !prev)}
-                    className="absolute right-2 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                  >
-                    {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="model-input" className="mb-1 block text-xs font-semibold text-slate-700">
-                  Model <span className="font-normal text-slate-500">(Optional — Auto by default)</span>
-                </label>
-                {providerMeta.models.length > 0 ? (
-                  <div className="space-y-1.5">
-                    <select
-                      id="model-input"
-                      value={
-                        !activeProviderConfig.model || activeProviderConfig.model === "auto"
-                          ? "auto"
-                          : providerMeta.models.includes(activeProviderConfig.model)
-                            ? activeProviderConfig.model
-                            : "__custom"
-                      }
-                      onChange={(e) => {
-                        if (e.target.value !== "__custom") {
-                          updateProviderField(settings.activeProvider, "model", e.target.value);
-                        }
-                      }}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                    >
-                      <option value="auto">Auto (Best free / available model)</option>
-                      {providerMeta.models.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                      <option value="__custom">Custom model ID...</option>
-                    </select>
-                  </div>
-                ) : (
-                  <input
-                    id="model-input"
-                    type="text"
-                    value={activeProviderConfig.model === "auto" ? "" : activeProviderConfig.model}
-                    onChange={(e) =>
-                      updateProviderField(
-                        settings.activeProvider,
-                        "model",
-                        e.target.value.trim() || "auto"
-                      )
-                    }
-                    placeholder="Auto (or enter custom model ID)"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                  />
-                )}
-              </div>
-            </div>
-
-            {settings.activeProvider === "custom" && (
-              <div>
-                <label htmlFor="base-url-input" className="mb-1 block text-xs font-semibold text-slate-700">
-                  Endpoint Base URL (OpenAI-Compatible)
-                </label>
-                <input
-                  id="base-url-input"
-                  type="url"
-                  value={activeProviderConfig.baseUrl ?? ""}
-                  onChange={(e) =>
-                    updateProviderField("custom", "baseUrl", e.target.value)
-                  }
-                  placeholder="https://api.groq.com/openai/v1"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  The extension appends <code>/chat/completions</code> to this base URL.
+                <h2 className="text-base font-semibold text-slate-900">AI API Key</h2>
+                <p className="text-xs text-slate-500">
+                  Just paste your API key — we automatically detect the provider and pick the best working model.
                 </p>
               </div>
-            )}
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                  activeProviderConfig.apiKey.trim()
+                    ? "bg-blue-50 text-blue-700 border border-blue-200"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {activeProviderConfig.apiKey.trim()
+                  ? `Detected: ${providerMeta.label}${
+                      activeProviderConfig.model && activeProviderConfig.model !== "auto"
+                        ? ` · ${activeProviderConfig.model}`
+                        : " · Auto model"
+                    }`
+                  : "Waiting for API key"}
+              </span>
+            </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div>
+              <label htmlFor="api-key-input" className="mb-1 block text-xs font-semibold text-slate-700">
+                Paste API Key
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  id="api-key-input"
+                  type={showKey ? "text" : "password"}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={activeProviderConfig.apiKey}
+                  onChange={(e) => {
+                    const val = normalizeApiKey(e.target.value);
+                    const detected = detectProviderFromKey(val);
+                    setTestResult(null);
+                    if (detected && detected !== settings.activeProvider) {
+                      setSettings((prev) => ({
+                        ...prev,
+                        activeProvider: detected,
+                        providers: {
+                          ...prev.providers,
+                          [detected]: {
+                            ...prev.providers[detected],
+                            apiKey: val,
+                            model: "auto",
+                          },
+                        },
+                      }));
+                      setSavedNotice(`Detected ${PROVIDER_CATALOG[detected].label} API key.`);
+                      setTimeout(() => setSavedNotice(null), 2500);
+                    } else {
+                      setSettings((prev) => ({
+                        ...prev,
+                        providers: {
+                          ...prev.providers,
+                          [prev.activeProvider]: {
+                            ...prev.providers[prev.activeProvider],
+                            apiKey: val,
+                            model: "auto",
+                          },
+                        },
+                      }));
+                    }
+                  }}
+                  placeholder="Paste your key (AIza..., gsk_..., sk-or-..., hf_..., sk-...)"
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3 pr-10 text-sm text-slate-900"
+                />
+                <button
+                  type="button"
+                  aria-pressed={showKey}
+                  aria-label={showKey ? "Hide API key" : "Show API key"}
+                  onClick={() => setShowKey((prev) => !prev)}
+                  className="absolute right-2 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                >
+                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={handleTestConnection}
@@ -355,7 +283,7 @@ export function OptionsApp() {
                 ) : (
                   <Wifi className="h-3.5 w-3.5" />
                 )}
-                {testing ? "Testing connection..." : "Test Connection"}
+                {testing ? "Testing & detecting model..." : "Test Connection"}
               </button>
 
               <button
@@ -364,7 +292,7 @@ export function OptionsApp() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                How to get {providerMeta.label} API key
+                How to get a free API key
               </button>
 
               {testResult && (
@@ -384,33 +312,95 @@ export function OptionsApp() {
               )}
             </div>
 
-            {/* Dynamic Step-by-Step Setup Guide for Selected Provider & Model */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+            {/* Free-tier guidance */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-slate-800">
-                  Quick Setup: {providerMeta.label} ({activeProviderConfig.model || providerMeta.defaultModel})
+                  Free API Keys (No credit card required)
                 </h3>
-                {providerMeta.consoleUrl && (
+                <div className="flex flex-wrap gap-2.5 text-xs font-medium">
                   <a
-                    href={providerMeta.consoleUrl}
+                    href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-blue-600 hover:underline"
                   >
-                    Open {providerMeta.consoleName}
-                    <ExternalLink className="h-3 w-3" />
+                    Google Gemini <ExternalLink className="h-3 w-3" />
                   </a>
-                )}
+                  <a
+                    href="https://console.groq.com/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                  >
+                    Groq <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href="https://openrouter.ai/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                  >
+                    OpenRouter <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href="https://huggingface.co/settings/tokens"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                  >
+                    Hugging Face <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
               </div>
-              <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-slate-600">
-                {providerMeta.setupSteps.map((step, idx) => (
-                  <li key={idx}>{step}</li>
-                ))}
-              </ol>
-              <p className="text-[11px] text-slate-500">
-                <strong>Model tip:</strong> {providerMeta.modelTip}
+              <p className="text-[11px] leading-relaxed text-slate-600">
+                <strong>Note for ChatGPT Free users:</strong> A free ChatGPT web account does not
+                include free OpenAI API credits (OpenAI API requires prepaid billing). For 100% free
+                API usage, create a free key from <strong>Google Gemini</strong>, <strong>Groq</strong>,
+                or <strong>OpenRouter</strong> above and paste it here.
               </p>
             </div>
+
+            {/* Optional Custom Endpoint */}
+            <details className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+              <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-900">
+                Using a custom or local endpoint (e.g., Ollama / LM Studio)?
+              </summary>
+              <div className="mt-3 space-y-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    id="use-custom-endpoint"
+                    type="checkbox"
+                    checked={settings.activeProvider === "custom"}
+                    onChange={(e) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        activeProvider: e.target.checked ? "custom" : "gemini",
+                      }))
+                    }
+                    className="h-4 w-4 accent-blue-600"
+                  />
+                  <label htmlFor="use-custom-endpoint" className="text-xs font-medium text-slate-800">
+                    Use Custom OpenAI-Compatible Endpoint
+                  </label>
+                </div>
+                {settings.activeProvider === "custom" && (
+                  <div>
+                    <label htmlFor="base-url-input" className="mb-1 block text-xs font-semibold text-slate-700">
+                      Endpoint Base URL
+                    </label>
+                    <input
+                      id="base-url-input"
+                      type="url"
+                      value={activeProviderConfig.baseUrl ?? ""}
+                      onChange={(e) => updateProviderField("custom", "baseUrl", e.target.value)}
+                      placeholder="http://localhost:11434/v1"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                    />
+                  </div>
+                )}
+              </div>
+            </details>
           </section>
 
           {/* 2. Default Reply Preferences */}

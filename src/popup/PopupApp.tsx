@@ -112,11 +112,6 @@ export function PopupApp() {
     void loadInitialData();
   }, [loadInitialData]);
 
-  function handleProviderChange(nextId: AIProviderId) {
-    setProviderId(nextId);
-    setModelName(settings.providers[nextId].model);
-  }
-
   async function handleGenerate() {
     if (!postText.trim()) {
       setError("No post text detected. Paste or enter a post to reply to.");
@@ -201,7 +196,6 @@ export function PopupApp() {
 
   const providerConfig = settings.providers[providerId];
   const hasKey = providerId === "custom" || Boolean(providerConfig?.apiKey?.trim());
-  const availableModels = PROVIDER_CATALOG[providerId].models;
 
   return (
     <div className="flex w-[420px] min-h-[540px] max-h-[600px] flex-col bg-white text-slate-900">
@@ -365,66 +359,23 @@ export function PopupApp() {
               )}
             </section>
 
-            {/* AI Provider & Model */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* Active AI Provider & Auto-Detected Model Pill */}
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
               <div>
-                <label htmlFor="popup-provider" className="mb-1 block text-[11px] font-semibold text-slate-600">
-                  AI Provider
-                </label>
-                <select
-                  id="popup-provider"
-                  value={providerId}
-                  onChange={(e) => handleProviderChange(e.target.value as AIProviderId)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                >
-                  {Object.values(PROVIDER_CATALOG).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                <span className="font-semibold text-slate-700">AI: </span>
+                <span className="text-slate-900">{PROVIDER_CATALOG[providerId].label}</span>
+                <span className="text-slate-500">
+                  {" "}
+                  · {modelName && modelName !== "auto" ? modelName : "Auto model"}
+                </span>
               </div>
-
-              <div>
-                <label htmlFor="popup-model" className="mb-1 block text-[11px] font-semibold text-slate-600">
-                  Model
-                </label>
-                {availableModels.length > 0 ? (
-                  <select
-                    id="popup-model"
-                    value={
-                      !modelName || modelName === "auto"
-                        ? "auto"
-                        : availableModels.includes(modelName)
-                          ? modelName
-                          : "__custom"
-                    }
-                    onChange={(e) => {
-                      if (e.target.value !== "__custom") setModelName(e.target.value);
-                    }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                  >
-                    <option value="auto">Auto (Best free/available)</option>
-                    {availableModels.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                    {modelName !== "auto" && !availableModels.includes(modelName) && (
-                      <option value="__custom">{modelName}</option>
-                    )}
-                  </select>
-                ) : (
-                  <input
-                    id="popup-model"
-                    type="text"
-                    value={modelName === "auto" ? "" : modelName}
-                    onChange={(e) => setModelName(e.target.value.trim() || "auto")}
-                    placeholder="Auto (optional model ID)"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                  />
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => chrome.runtime.openOptionsPage()}
+                className="text-[11px] font-medium text-blue-600 hover:underline"
+              >
+                Change key
+              </button>
             </div>
 
             {/* Favorite Presets */}
