@@ -4,13 +4,11 @@
  */
 
 function findComposerInput(): HTMLElement | null {
-  // Prefer modal dialog composer if open
   const dialogComposer = document.querySelector<HTMLElement>(
     '[role="dialog"] [data-testid="tweetTextarea_0"][contenteditable="true"], [role="dialog"] div[role="textbox"][contenteditable="true"]'
   );
   if (dialogComposer) return dialogComposer;
 
-  // Fallback to inline reply composer on status page
   return document.querySelector<HTMLElement>(
     '[data-testid="tweetTextarea_0"][contenteditable="true"], div[role="textbox"][contenteditable="true"]'
   );
@@ -56,18 +54,21 @@ function findTargetArticle(postId?: string): HTMLElement | null {
   return articles[0] ?? null;
 }
 
-function writeTextToDraftJs(editor: HTMLElement, text: string): boolean {
+function selectAllInEditor(editor: HTMLElement): void {
   editor.focus();
-
   const selection = window.getSelection();
-  if (selection) {
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
 
-  // Primary approach: DataTransfer paste event (DraftJS handles paste cleanly)
+function writeTextToDraftJs(editor: HTMLElement, text: string): boolean {
+  selectAllInEditor(editor);
+
+  // Use a single DraftJS-compatible paste event.
+  // When DraftJS handles paste, it calls preventDefault() so dispatchEvent returns false.
   try {
     const dataTransfer = new DataTransfer();
     dataTransfer.setData("text/plain", text);
@@ -76,29 +77,21 @@ function writeTextToDraftJs(editor: HTMLElement, text: string): boolean {
       bubbles: true,
       cancelable: true,
     });
-    editor.dispatchEvent(pasteEvent);
-
-    if (editor.textContent?.includes(text.slice(0, Math.min(12, text.length)))) {
+    const notCanceled = editor.dispatchEvent(pasteEvent);
+    if (!notCanceled) {
       return true;
     }
   } catch {
-    // Fall through to execCommand
+    // Fall through to execCommand only if ClipboardEvent failed to construct/dispatch
   }
 
-  // Fallback: execCommand insertText (widely supported in Chromium contenteditable)
+  // Fallback for non-DraftJS editors: single execCommand insertText (never mutate textContent directly)
   try {
-    const ok = document.execCommand("insertText", false, text);
-    if (ok) {
-      editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
-      return true;
-    }
+    selectAllInEditor(editor);
+    return document.execCommand("insertText", false, text);
   } catch {
-    // Fall through to direct textContent + InputEvent
+    return false;
   }
-
-  editor.textContent = text;
-  editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
-  return true;
 }
 
 export async function insertReplyIntoXComposer(
