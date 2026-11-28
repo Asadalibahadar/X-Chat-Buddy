@@ -318,6 +318,14 @@ const PANEL_STYLES = `
     color: #64748b;
     text-align: center;
   }
+  .credit-link {
+    color: #5346d8;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .credit-link:hover {
+    text-decoration: underline;
+  }
 `;
 
 export class InlineReplyPanel {
@@ -862,7 +870,14 @@ export class InlineReplyPanel {
 
     const footerNote = document.createElement("div");
     footerNote.className = "notice";
-    footerNote.textContent = "Never posts automatically — you always review before sending.";
+    footerNote.append("Created by ");
+    const creditLink = document.createElement("a");
+    creditLink.className = "credit-link";
+    creditLink.href = "https://www.instagram.com/asadalibahadar";
+    creditLink.target = "_blank";
+    creditLink.rel = "noopener noreferrer";
+    creditLink.textContent = "Asad Ali Bahadar";
+    footerNote.appendChild(creditLink);
     body.appendChild(footerNote);
 
     panel.append(header, body);
