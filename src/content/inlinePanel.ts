@@ -380,9 +380,12 @@ export class InlineReplyPanel {
 
     if (this.settings) {
       const providerMeta = PROVIDER_CATALOG[this.settings.activeProvider];
+      const modelLabel = this.settings.providers[this.settings.activeProvider].model;
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.textContent = `${providerMeta.label} · ${this.settings.providers[this.settings.activeProvider].model}`;
+      badge.textContent = `${providerMeta.label} · ${
+        !modelLabel || modelLabel === "auto" ? "Auto" : modelLabel
+      }`;
       brand.appendChild(badge);
     }
 

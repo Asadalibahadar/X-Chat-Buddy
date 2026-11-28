@@ -22,6 +22,7 @@ import {
   PROVIDER_CATALOG,
   REPLY_TONES,
   WRITING_STYLES,
+  detectProviderFromKey,
 } from "../constants/defaults";
 import type {
   AIProviderId,
@@ -104,7 +105,7 @@ export function OptionsApp() {
     // Persist current provider settings first so user doesn't lose edits
     await saveSettings(settings);
 
-    const res = await sendRuntimeMessage<{ latencyMs: number }>({
+    const res = await sendRuntimeMessage<{ latencyMs: number; model: string }>({
       type: "TEST_CONNECTION",
       payload: { provider: activeProviderConfig },
     });
@@ -113,7 +114,7 @@ export function OptionsApp() {
     if (res.ok && res.data) {
       setTestResult({
         ok: true,
-        message: `Connected to ${providerMeta.label} (${activeProviderConfig.model}) in ${res.data.latencyMs}ms.`,
+        message: `Connected to ${providerMeta.label} (${res.data.model}) in ${res.data.latencyMs}ms.`,
       });
     } else {
       setTestResult({
@@ -205,8 +206,15 @@ export function OptionsApp() {
                         }}
                         className="mt-0.5 accent-blue-600"
                       />
-                      <div>
-                        <div className="text-sm font-medium text-slate-900">{meta.label}</div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-medium text-slate-900">{meta.label}</span>
+                          {meta.freeTier && (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              Free tier
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-500">{meta.description}</div>
                       </div>
                     </label>
@@ -227,9 +235,27 @@ export function OptionsApp() {
                     autoComplete="off"
                     spellCheck={false}
                     value={activeProviderConfig.apiKey}
-                    onChange={(e) =>
-                      updateProviderField(settings.activeProvider, "apiKey", e.target.value)
-                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const detected = detectProviderFromKey(val);
+                      if (detected && detected !== settings.activeProvider) {
+                        setSettings((prev) => ({
+                          ...prev,
+                          activeProvider: detected,
+                          providers: {
+                            ...prev.providers,
+                            [detected]: {
+                              ...prev.providers[detected],
+                              apiKey: val,
+                            },
+                          },
+                        }));
+                        setSavedNotice(`Auto-detected ${PROVIDER_CATALOG[detected].label} key.`);
+                        setTimeout(() => setSavedNotice(null), 2500);
+                      } else {
+                        updateProviderField(settings.activeProvider, "apiKey", val);
+                      }
+                    }}
                     placeholder={providerMeta.keyPlaceholder}
                     className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 text-sm text-slate-900"
                   />
@@ -247,16 +273,18 @@ export function OptionsApp() {
 
               <div>
                 <label htmlFor="model-input" className="mb-1 block text-xs font-semibold text-slate-700">
-                  Model ID
+                  Model <span className="font-normal text-slate-500">(Optional — Auto by default)</span>
                 </label>
                 {providerMeta.models.length > 0 ? (
                   <div className="space-y-1.5">
                     <select
                       id="model-input"
                       value={
-                        providerMeta.models.includes(activeProviderConfig.model)
-                          ? activeProviderConfig.model
-                          : "__custom"
+                        !activeProviderConfig.model || activeProviderConfig.model === "auto"
+                          ? "auto"
+                          : providerMeta.models.includes(activeProviderConfig.model)
+                            ? activeProviderConfig.model
+                            : "__custom"
                       }
                       onChange={(e) => {
                         if (e.target.value !== "__custom") {
@@ -265,6 +293,7 @@ export function OptionsApp() {
                       }}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                     >
+                      <option value="auto">Auto (Best free / available model)</option>
                       {providerMeta.models.map((m) => (
                         <option key={m} value={m}>
                           {m}
@@ -272,26 +301,20 @@ export function OptionsApp() {
                       ))}
                       <option value="__custom">Custom model ID...</option>
                     </select>
-                    <input
-                      type="text"
-                      aria-label="Custom model ID"
-                      value={activeProviderConfig.model}
-                      onChange={(e) =>
-                        updateProviderField(settings.activeProvider, "model", e.target.value)
-                      }
-                      placeholder="Or type any model ID"
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700"
-                    />
                   </div>
                 ) : (
                   <input
                     id="model-input"
                     type="text"
-                    value={activeProviderConfig.model}
+                    value={activeProviderConfig.model === "auto" ? "" : activeProviderConfig.model}
                     onChange={(e) =>
-                      updateProviderField(settings.activeProvider, "model", e.target.value)
+                      updateProviderField(
+                        settings.activeProvider,
+                        "model",
+                        e.target.value.trim() || "auto"
+                      )
                     }
-                    placeholder="e.g., llama-3.3-70b-versatile"
+                    placeholder="Auto (or enter custom model ID)"
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                   />
                 )}

@@ -1,10 +1,17 @@
-export type AIProviderId = "openai" | "anthropic" | "gemini" | "custom";
+export type AIProviderId =
+  | "gemini"
+  | "groq"
+  | "openrouter"
+  | "huggingface"
+  | "openai"
+  | "anthropic"
+  | "custom";
 
 export interface ProviderConfig {
   id: AIProviderId;
   name: string;
   apiKey: string;
-  model: string;
+  model: string; // "auto" or empty string means automatically pick best available/free model
   baseUrl?: string;
 }
 

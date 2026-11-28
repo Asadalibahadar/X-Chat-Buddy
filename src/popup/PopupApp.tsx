@@ -392,18 +392,25 @@ export function PopupApp() {
                 {availableModels.length > 0 ? (
                   <select
                     id="popup-model"
-                    value={availableModels.includes(modelName) ? modelName : "__custom"}
+                    value={
+                      !modelName || modelName === "auto"
+                        ? "auto"
+                        : availableModels.includes(modelName)
+                          ? modelName
+                          : "__custom"
+                    }
                     onChange={(e) => {
                       if (e.target.value !== "__custom") setModelName(e.target.value);
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   >
+                    <option value="auto">Auto (Best free/available)</option>
                     {availableModels.map((m) => (
                       <option key={m} value={m}>
                         {m}
                       </option>
                     ))}
-                    {!availableModels.includes(modelName) && (
+                    {modelName !== "auto" && !availableModels.includes(modelName) && (
                       <option value="__custom">{modelName}</option>
                     )}
                   </select>
@@ -411,9 +418,9 @@ export function PopupApp() {
                   <input
                     id="popup-model"
                     type="text"
-                    value={modelName}
-                    onChange={(e) => setModelName(e.target.value)}
-                    placeholder="Model ID"
+                    value={modelName === "auto" ? "" : modelName}
+                    onChange={(e) => setModelName(e.target.value.trim() || "auto")}
+                    placeholder="Auto (optional model ID)"
                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   />
                 )}

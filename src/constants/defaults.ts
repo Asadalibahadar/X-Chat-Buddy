@@ -12,8 +12,10 @@ export interface ProviderMeta {
   id: AIProviderId;
   label: string;
   description: string;
+  freeTier: boolean;
   defaultModel: string;
   models: string[];
+  fallbackModels: string[];
   defaultBaseUrl: string;
   requiresBaseUrl: boolean;
   keyPlaceholder: string;
@@ -24,87 +26,178 @@ export interface ProviderMeta {
 }
 
 export const PROVIDER_CATALOG: Record<AIProviderId, ProviderMeta> = {
-  openai: {
-    id: "openai",
-    label: "OpenAI",
-    description: "GPT-4o, GPT-4.1, and o-series models",
-    defaultModel: "gpt-4o-mini",
-    models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "o4-mini"],
-    defaultBaseUrl: "https://api.openai.com/v1",
-    requiresBaseUrl: false,
-    keyPlaceholder: "sk-...",
-    consoleName: "OpenAI API Keys",
-    consoleUrl: "https://platform.openai.com/api-keys",
-    modelTip: "gpt-4o-mini is fast and low-cost for everyday replies; gpt-4.1 gives richer nuance.",
-    setupSteps: [
-      "Sign in to the OpenAI Platform and open API Keys.",
-      "Click 'Create new secret key', give it a name (e.g., X Chat Buddy), and copy the key starting with sk-.",
-      "Paste the key into the OpenAI API Key field above and choose your preferred model.",
-      "Click 'Test Connection' to verify the key works, then click 'Save Settings'.",
-    ],
-  },
-  anthropic: {
-    id: "anthropic",
-    label: "Anthropic Claude",
-    description: "Claude Sonnet and Haiku models",
-    defaultModel: "claude-3-5-haiku-latest",
-    models: [
-      "claude-3-5-haiku-latest",
-      "claude-3-7-sonnet-latest",
-      "claude-sonnet-4-20250514",
-    ],
-    defaultBaseUrl: "https://api.anthropic.com/v1",
-    requiresBaseUrl: false,
-    keyPlaceholder: "sk-ant-...",
-    consoleName: "Anthropic Console",
-    consoleUrl: "https://console.anthropic.com/settings/keys",
-    modelTip: "claude-3-5-haiku-latest is great for quick replies; Claude Sonnet excels at witty or thoughtful threads.",
-    setupSteps: [
-      "Sign in to the Anthropic Console and navigate to Settings → API Keys.",
-      "Click 'Create Key', name it (e.g., X Chat Buddy), and copy the key starting with sk-ant-.",
-      "Paste the key into the Anthropic Claude API Key field above and select a model.",
-      "Click 'Test Connection' to confirm access, then click 'Save Settings'.",
-    ],
-  },
   gemini: {
     id: "gemini",
     label: "Google Gemini",
-    description: "Gemini Flash and Pro models",
-    defaultModel: "gemini-2.5-flash",
-    models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
+    description: "Free tier available via Google AI Studio",
+    freeTier: true,
+    defaultModel: "auto",
+    models: ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-pro"],
+    fallbackModels: ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"],
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     requiresBaseUrl: false,
     keyPlaceholder: "AIza...",
     consoleName: "Google AI Studio",
     consoleUrl: "https://aistudio.google.com/apikey",
-    modelTip: "gemini-2.5-flash is fast and great for natural conversational replies.",
+    modelTip: "No model ID needed — we automatically use the best free Gemini Flash model for your key.",
     setupSteps: [
-      "Open Google AI Studio and sign in with your Google account.",
-      "Click 'Create API key' and copy the generated key starting with AIza.",
-      "Paste the key into the Google Gemini API Key field above and pick a Gemini model.",
-      "Click 'Test Connection' to verify it responds, then click 'Save Settings'.",
+      "Open Google AI Studio and sign in with your Google account (free tier included).",
+      "Click 'Create API key' and copy the key starting with AIza.",
+      "Paste the key into the API Key box above — no model ID selection needed.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
+    ],
+  },
+  groq: {
+    id: "groq",
+    label: "Groq",
+    description: "Free fast inference (Llama 3.3, Gemma)",
+    freeTier: true,
+    defaultModel: "auto",
+    models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"],
+    fallbackModels: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"],
+    defaultBaseUrl: "https://api.groq.com/openai/v1",
+    requiresBaseUrl: false,
+    keyPlaceholder: "gsk_...",
+    consoleName: "Groq Console",
+    consoleUrl: "https://console.groq.com/keys",
+    modelTip: "No model ID needed — automatically uses Groq's free Llama 3.3 70B or Llama 3.1 8B models.",
+    setupSteps: [
+      "Sign in to Groq Console (free tier available, no credit card required).",
+      "Open API Keys, click 'Create API Key', and copy the key starting with gsk_.",
+      "Paste the key into the API Key box above — model selection is automatic.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
+    ],
+  },
+  openrouter: {
+    id: "openrouter",
+    label: "OpenRouter",
+    description: "Access free :free models from multiple labs",
+    freeTier: true,
+    defaultModel: "auto",
+    models: [
+      "meta-llama/llama-3.3-70b-instruct:free",
+      "google/gemini-2.0-flash-exp:free",
+      "mistralai/mistral-7b-instruct:free",
+    ],
+    fallbackModels: [
+      "meta-llama/llama-3.3-70b-instruct:free",
+      "google/gemini-2.0-flash-exp:free",
+      "mistralai/mistral-7b-instruct:free",
+    ],
+    defaultBaseUrl: "https://openrouter.ai/api/v1",
+    requiresBaseUrl: false,
+    keyPlaceholder: "sk-or-...",
+    consoleName: "OpenRouter Keys",
+    consoleUrl: "https://openrouter.ai/keys",
+    modelTip: "No model ID needed — automatically picks from OpenRouter's free (:free) models.",
+    setupSteps: [
+      "Sign in to OpenRouter and go to Keys.",
+      "Click 'Create Key' and copy the key starting with sk-or-.",
+      "Paste the key into the API Key box above — we automatically select free models.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
+    ],
+  },
+  huggingface: {
+    id: "huggingface",
+    label: "Hugging Face",
+    description: "Free Inference Providers (Qwen, Llama)",
+    freeTier: true,
+    defaultModel: "auto",
+    models: ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Llama-3.2-3B-Instruct"],
+    fallbackModels: ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Llama-3.2-3B-Instruct"],
+    defaultBaseUrl: "https://router.huggingface.co/v1",
+    requiresBaseUrl: false,
+    keyPlaceholder: "hf_...",
+    consoleName: "Hugging Face Tokens",
+    consoleUrl: "https://huggingface.co/settings/tokens",
+    modelTip: "No model ID needed — automatically uses free Inference Provider models.",
+    setupSteps: [
+      "Sign in to Hugging Face and open Settings → Access Tokens.",
+      "Create a new token (with Inference permission) and copy the key starting with hf_.",
+      "Paste the token into the API Key box above — model selection is automatic.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
+    ],
+  },
+  openai: {
+    id: "openai",
+    label: "OpenAI",
+    description: "GPT-4o mini, GPT-4.1, and o-series models",
+    freeTier: false,
+    defaultModel: "auto",
+    models: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1", "o4-mini"],
+    fallbackModels: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"],
+    defaultBaseUrl: "https://api.openai.com/v1",
+    requiresBaseUrl: false,
+    keyPlaceholder: "sk-...",
+    consoleName: "OpenAI API Keys",
+    consoleUrl: "https://platform.openai.com/api-keys",
+    modelTip: "No model ID needed — automatically selects gpt-4o-mini or the best available model on your key.",
+    setupSteps: [
+      "Sign in to the OpenAI Platform and open API Keys.",
+      "Click 'Create new secret key' and copy the key starting with sk-.",
+      "Paste the key into the API Key box above — no model ID needed.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
+    ],
+  },
+  anthropic: {
+    id: "anthropic",
+    label: "Anthropic Claude",
+    description: "Claude Haiku and Sonnet models",
+    freeTier: false,
+    defaultModel: "auto",
+    models: [
+      "claude-3-5-haiku-latest",
+      "claude-3-7-sonnet-latest",
+      "claude-sonnet-4-20250514",
+    ],
+    fallbackModels: ["claude-3-5-haiku-latest", "claude-3-7-sonnet-latest"],
+    defaultBaseUrl: "https://api.anthropic.com/v1",
+    requiresBaseUrl: false,
+    keyPlaceholder: "sk-ant-...",
+    consoleName: "Anthropic Console",
+    consoleUrl: "https://console.anthropic.com/settings/keys",
+    modelTip: "No model ID needed — automatically picks Claude Haiku or Sonnet for your key.",
+    setupSteps: [
+      "Sign in to the Anthropic Console and open Settings → API Keys.",
+      "Click 'Create Key' and copy the key starting with sk-ant-.",
+      "Paste the key into the API Key box above — no model ID needed.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
     ],
   },
   custom: {
     id: "custom",
     label: "Custom OpenAI-Compatible",
-    description: "OpenRouter, Groq, Together, Ollama, or self-hosted endpoints",
-    defaultModel: "llama-3.3-70b-versatile",
+    description: "Together, Mistral, Ollama, or any compatible endpoint",
+    freeTier: true,
+    defaultModel: "auto",
     models: [],
+    fallbackModels: ["gpt-4o-mini", "llama-3.3-70b-versatile"],
     defaultBaseUrl: "https://api.groq.com/openai/v1",
     requiresBaseUrl: true,
     keyPlaceholder: "Optional or provider API key",
     consoleName: "Your Provider Dashboard",
     consoleUrl: "",
-    modelTip: "Enter the exact model ID expected by your provider (e.g., llama-3.3-70b-versatile for Groq or openai/gpt-4o-mini for OpenRouter).",
+    modelTip: "Works with any OpenAI-compatible free or local API (Ollama, Together, Cerebras, LM Studio).",
     setupSteps: [
-      "Copy the OpenAI-compatible Base URL from your provider (e.g., https://api.groq.com/openai/v1 or http://localhost:11434/v1 for Ollama).",
-      "Enter the exact Model ID supported by that endpoint.",
-      "Paste your provider API key (leave blank only if using a local server like Ollama without auth).",
-      "Click 'Test Connection' to verify the endpoint and model, then click 'Save Settings'.",
+      "Paste your OpenAI-compatible Base URL (e.g., http://localhost:11434/v1 for Ollama).",
+      "Paste your API key (leave blank if your local server doesn't require one).",
+      "Leave Model on Auto or enter a specific model ID if required by your server.",
+      "Click 'Test Connection' to verify, then click 'Save Settings'.",
     ],
   },
 };
+
+export function detectProviderFromKey(apiKey: string): AIProviderId | null {
+  const key = apiKey.trim();
+  if (!key) return null;
+  if (key.startsWith("AIza")) return "gemini";
+  if (key.startsWith("gsk_")) return "groq";
+  if (key.startsWith("sk-or-")) return "openrouter";
+  if (key.startsWith("hf_")) return "huggingface";
+  if (key.startsWith("sk-ant-")) return "anthropic";
+  if (key.startsWith("sk-")) return "openai";
+  return null;
+}
 
 export const REPLY_TONES: ReplyTone[] = [
   "Positive",
@@ -181,34 +274,55 @@ export const DEFAULT_CUSTOMIZATION: ReplyCustomization = {
 };
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
-  activeProvider: "openai",
+  activeProvider: "gemini",
   providers: {
+    gemini: {
+      id: "gemini",
+      name: "Google Gemini",
+      apiKey: "",
+      model: "auto",
+      baseUrl: PROVIDER_CATALOG.gemini.defaultBaseUrl,
+    },
+    groq: {
+      id: "groq",
+      name: "Groq",
+      apiKey: "",
+      model: "auto",
+      baseUrl: PROVIDER_CATALOG.groq.defaultBaseUrl,
+    },
+    openrouter: {
+      id: "openrouter",
+      name: "OpenRouter",
+      apiKey: "",
+      model: "auto",
+      baseUrl: PROVIDER_CATALOG.openrouter.defaultBaseUrl,
+    },
+    huggingface: {
+      id: "huggingface",
+      name: "Hugging Face",
+      apiKey: "",
+      model: "auto",
+      baseUrl: PROVIDER_CATALOG.huggingface.defaultBaseUrl,
+    },
     openai: {
       id: "openai",
       name: "OpenAI",
       apiKey: "",
-      model: PROVIDER_CATALOG.openai.defaultModel,
+      model: "auto",
       baseUrl: PROVIDER_CATALOG.openai.defaultBaseUrl,
     },
     anthropic: {
       id: "anthropic",
       name: "Anthropic Claude",
       apiKey: "",
-      model: PROVIDER_CATALOG.anthropic.defaultModel,
+      model: "auto",
       baseUrl: PROVIDER_CATALOG.anthropic.defaultBaseUrl,
-    },
-    gemini: {
-      id: "gemini",
-      name: "Google Gemini",
-      apiKey: "",
-      model: PROVIDER_CATALOG.gemini.defaultModel,
-      baseUrl: PROVIDER_CATALOG.gemini.defaultBaseUrl,
     },
     custom: {
       id: "custom",
       name: "Custom OpenAI-Compatible",
       apiKey: "",
-      model: PROVIDER_CATALOG.custom.defaultModel,
+      model: "auto",
       baseUrl: PROVIDER_CATALOG.custom.defaultBaseUrl,
     },
   },

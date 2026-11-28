@@ -151,9 +151,12 @@ class GeminiAdapter implements AIProviderAdapter {
 }
 
 const ADAPTERS: Record<ProviderConfig["id"], AIProviderAdapter> = {
+  gemini: new GeminiAdapter(),
+  groq: new OpenAICompatibleAdapter(PROVIDER_CATALOG.groq.defaultBaseUrl),
+  openrouter: new OpenAICompatibleAdapter(PROVIDER_CATALOG.openrouter.defaultBaseUrl),
+  huggingface: new OpenAICompatibleAdapter(PROVIDER_CATALOG.huggingface.defaultBaseUrl),
   openai: new OpenAICompatibleAdapter(PROVIDER_CATALOG.openai.defaultBaseUrl),
   anthropic: new AnthropicAdapter(),
-  gemini: new GeminiAdapter(),
   custom: new OpenAICompatibleAdapter(PROVIDER_CATALOG.custom.defaultBaseUrl),
 };
 

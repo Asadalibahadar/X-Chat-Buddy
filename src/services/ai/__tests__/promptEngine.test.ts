@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CUSTOMIZATION } from "../../../constants/defaults";
+import { DEFAULT_CUSTOMIZATION, detectProviderFromKey } from "../../../constants/defaults";
 import { countWords, getXRemainingChars, sanitizeReplyOutput } from "../../../utils/sanitize";
 import { buildHumanReplyPrompt, parseRepliesResponse } from "../promptEngine";
 
@@ -63,5 +63,17 @@ describe("sanitize utilities", () => {
 
   it("strips control characters and wrapping quotes", () => {
     expect(sanitizeReplyOutput('  "Sounds good to me"\u0000  ')).toBe("Sounds good to me");
+  });
+});
+
+describe("provider auto-detection", () => {
+  it("detects free and paid AI providers from API key prefixes", () => {
+    expect(detectProviderFromKey("AIzaSyTestKey")).toBe("gemini");
+    expect(detectProviderFromKey("gsk_test123")).toBe("groq");
+    expect(detectProviderFromKey("sk-or-v1-abc")).toBe("openrouter");
+    expect(detectProviderFromKey("hf_abc123")).toBe("huggingface");
+    expect(detectProviderFromKey("sk-ant-api03-xyz")).toBe("anthropic");
+    expect(detectProviderFromKey("sk-proj-xyz")).toBe("openai");
+    expect(detectProviderFromKey("unknown_key")).toBeNull();
   });
 });

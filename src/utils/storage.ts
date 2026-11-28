@@ -19,9 +19,12 @@ function mergeSettings(stored?: Partial<ExtensionSettings>): ExtensionSettings {
   return {
     activeProvider: stored.activeProvider ?? DEFAULT_SETTINGS.activeProvider,
     providers: {
+      gemini: { ...DEFAULT_SETTINGS.providers.gemini, ...stored.providers?.gemini },
+      groq: { ...DEFAULT_SETTINGS.providers.groq, ...stored.providers?.groq },
+      openrouter: { ...DEFAULT_SETTINGS.providers.openrouter, ...stored.providers?.openrouter },
+      huggingface: { ...DEFAULT_SETTINGS.providers.huggingface, ...stored.providers?.huggingface },
       openai: { ...DEFAULT_SETTINGS.providers.openai, ...stored.providers?.openai },
       anthropic: { ...DEFAULT_SETTINGS.providers.anthropic, ...stored.providers?.anthropic },
-      gemini: { ...DEFAULT_SETTINGS.providers.gemini, ...stored.providers?.gemini },
       custom: { ...DEFAULT_SETTINGS.providers.custom, ...stored.providers?.custom },
     },
     defaults: { ...DEFAULT_CUSTOMIZATION, ...stored.defaults },
