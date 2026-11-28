@@ -900,7 +900,7 @@ export class InlineReplyPanel {
 
     const footerNote = document.createElement("div");
     footerNote.className = "notice";
-    footerNote.textContent = "Never posts automatically — you always review before sending.";
+    footerNote.textContent = "Created by Asad Ali Bahadar";
     body.appendChild(footerNote);
 
     panel.append(header, body);
