@@ -1,5 +1,4 @@
 import type { RuntimeMessage } from "../types";
-import { getSettings } from "../utils/storage";
 import { insertReplyIntoXComposer } from "./composer";
 import { InlineReplyPanel } from "./inlinePanel";
 import {
@@ -8,59 +7,18 @@ import {
   findPrimaryPostOnScreen,
 } from "./xSelectors";
 
-const INJECTED_ATTR = "data-xrb-injected";
-const BTN_CLASS = "xrb-generate-reply-btn";
 const ANCHOR_HOST_ID = "xrb-composer-anchor-host";
 
 const panel = new InlineReplyPanel();
 let lastSelectedArticle: HTMLElement | null = null;
 let activeComposerEl: HTMLElement | null = null;
-let autoInjectEnabled = true;
 
 let anchorHost: HTMLElement | null = null;
 let anchorBtn: HTMLButtonElement | null = null;
+let resizeObserver: ResizeObserver | null = null;
+let observedComposer: HTMLElement | null = null;
 
-function injectButtonStyles(): void {
-  if (document.getElementById("xrb-button-styles")) return;
-  const style = document.createElement("style");
-  style.id = "xrb-button-styles";
-  style.textContent = `
-    .${BTN_CLASS} {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      margin-left: 6px;
-      border-radius: 9999px;
-      border: 1px solid rgba(139, 128, 249, 0.45);
-      background: #ffffff;
-      color: #8b80f9;
-      cursor: pointer;
-      transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
-      vertical-align: middle;
-    }
-    .${BTN_CLASS}:hover {
-      background: #f4f3ff;
-      border-color: #8b80f9;
-      color: #5346d8;
-      transform: scale(1.05);
-    }
-    .${BTN_CLASS}:focus-visible {
-      outline: 2px solid #8b80f9;
-      outline-offset: 2px;
-    }
-    .${BTN_CLASS} svg {
-      width: 17px;
-      height: 17px;
-      flex-shrink: 0;
-    }
-  `;
-  document.head.appendChild(style);
-}
-
-function createEnvelopeReplySvg(size = 24, filledBg = true): SVGSVGElement {
+function createEnvelopeReplySvg(size = 24): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 36 36");
@@ -69,17 +27,11 @@ function createEnvelopeReplySvg(size = 24, filledBg = true): SVGSVGElement {
   svg.setAttribute("fill", "none");
   svg.setAttribute("aria-hidden", "true");
 
-  if (filledBg) {
-    const bg = document.createElementNS(ns, "rect");
-    bg.setAttribute("width", "36");
-    bg.setAttribute("height", "36");
-    bg.setAttribute("rx", "9");
-    bg.setAttribute("fill", "#8B80F9");
-    svg.appendChild(bg);
-  }
-
-  const primary = filledBg ? "#FFFFFF" : "#8B80F9";
-  const secondary = filledBg ? "#8B80F9" : "#FFFFFF";
+  const bg = document.createElementNS(ns, "rect");
+  bg.setAttribute("width", "36");
+  bg.setAttribute("height", "36");
+  bg.setAttribute("rx", "9");
+  bg.setAttribute("fill", "#8B80F9");
 
   const env = document.createElementNS(ns, "rect");
   env.setAttribute("x", "7");
@@ -87,11 +39,11 @@ function createEnvelopeReplySvg(size = 24, filledBg = true): SVGSVGElement {
   env.setAttribute("width", "20");
   env.setAttribute("height", "14");
   env.setAttribute("rx", "2.5");
-  env.setAttribute("fill", primary);
+  env.setAttribute("fill", "#FFFFFF");
 
   const lines = document.createElementNS(ns, "path");
   lines.setAttribute("d", "M8.5 14.5L17 20.5L25.5 14.5M8.5 25.5L14 20M25.5 25.5L20 20");
-  lines.setAttribute("stroke", secondary);
+  lines.setAttribute("stroke", "#8B80F9");
   lines.setAttribute("stroke-width", "1.8");
   lines.setAttribute("stroke-linecap", "round");
   lines.setAttribute("stroke-linejoin", "round");
@@ -101,12 +53,12 @@ function createEnvelopeReplySvg(size = 24, filledBg = true): SVGSVGElement {
     "d",
     "M29 17.5C29 12.2 25.2 9.2 20.2 9.2H19V6.8L14.2 10.6L19 14.4V12H20.2C23.5 12 26.2 13.8 26.2 17.5H29Z"
   );
-  arrow.setAttribute("fill", primary);
-  arrow.setAttribute("stroke", secondary);
+  arrow.setAttribute("fill", "#FFFFFF");
+  arrow.setAttribute("stroke", "#8B80F9");
   arrow.setAttribute("stroke-width", "1.2");
   arrow.setAttribute("stroke-linejoin", "round");
 
-  svg.append(env, lines, arrow);
+  svg.append(bg, env, lines, arrow);
   return svg;
 }
 
@@ -161,7 +113,7 @@ function ensureComposerAnchor(): void {
   btn.className = "anchor-btn";
   btn.title = "X Chat Buddy: Generate 3 replies";
   btn.setAttribute("aria-label", "X Chat Buddy: Generate 3 replies");
-  btn.appendChild(createEnvelopeReplySvg(24, true));
+  btn.appendChild(createEnvelopeReplySvg(24));
 
   btn.addEventListener("mousedown", (e) => {
     // Keep focus on X's reply composer
@@ -191,20 +143,17 @@ function ensureComposerAnchor(): void {
 }
 
 function findVisibleReplyComposer(): HTMLElement | null {
-  // Prefer focused composer
   const active = document.activeElement as HTMLElement | null;
   if (active) {
     const focused = active.closest<HTMLElement>('[data-testid="tweetTextarea_0"][contenteditable="true"]');
     if (focused) return focused;
   }
 
-  // Prefer modal dialog reply composer
   const dialogComposer = document.querySelector<HTMLElement>(
     '[role="dialog"] [data-testid="tweetTextarea_0"][contenteditable="true"]'
   );
   if (dialogComposer) return dialogComposer;
 
-  // Inline reply composer on a post detail page
   if (window.location.pathname.includes("/status/")) {
     const inline = document.querySelector<HTMLElement>(
       '[data-testid="tweetTextarea_0"][contenteditable="true"]'
@@ -213,6 +162,25 @@ function findVisibleReplyComposer(): HTMLElement | null {
   }
 
   return null;
+}
+
+function findReplyButtonForComposer(composer: HTMLElement): HTMLElement | null {
+  const dialog = composer.closest<HTMLElement>('[role="dialog"]');
+  const scope = dialog ?? composer.closest<HTMLElement>('[data-testid="primaryColumn"]') ?? document.body;
+  return (
+    scope.querySelector<HTMLElement>('[data-testid="tweetButton"]') ??
+    scope.querySelector<HTMLElement>('[data-testid="tweetButtonInline"]')
+  );
+}
+
+function observeComposerSize(composer: HTMLElement): void {
+  if (observedComposer === composer) return;
+  observedComposer = composer;
+  if (!resizeObserver) {
+    resizeObserver = new ResizeObserver(() => scheduleAnchorUpdate());
+  }
+  resizeObserver.disconnect();
+  resizeObserver.observe(composer);
 }
 
 function updateComposerAnchorPosition(): void {
@@ -230,139 +198,56 @@ function updateComposerAnchorPosition(): void {
   }
 
   activeComposerEl = composer;
-  const rect = composer.getBoundingClientRect();
+  observeComposerSize(composer);
+
+  const composerRect = composer.getBoundingClientRect();
   if (
-    rect.width === 0 ||
-    rect.height === 0 ||
-    rect.bottom < 0 ||
-    rect.top > window.innerHeight
+    composerRect.width === 0 ||
+    composerRect.height === 0 ||
+    composerRect.bottom < 0 ||
+    composerRect.top > window.innerHeight
   ) {
     anchorHost.style.display = "none";
     return;
   }
 
-  // Position cleanly at the right side of the reply input row (Grammarly-style)
-  const top = Math.max(8, rect.top + Math.min(8, Math.max(0, (rect.height - 38) / 2)));
-  const left = Math.min(window.innerWidth - 50, rect.right - 44);
+  // Anchor horizontally to the right edge of the Reply button (fixed column edge)
+  // so typing/deleting multi-line text never shifts the icon horizontally.
+  const replySubmitBtn = findReplyButtonForComposer(composer);
+  const replyRect = replySubmitBtn?.getBoundingClientRect();
+
+  const rightEdge =
+    replyRect && replyRect.width > 0 ? replyRect.right : composerRect.right;
+
+  // Keep icon cleanly aligned on the right of the reply input, just above the Reply button
+  const top =
+    replyRect && replyRect.width > 0
+      ? Math.max(8, Math.min(composerRect.top + 4, replyRect.top - 46))
+      : Math.max(8, composerRect.top + 4);
+  const left = Math.min(window.innerWidth - 46, rightEdge - 38);
 
   anchorHost.style.top = `${Math.round(top)}px`;
   anchorHost.style.left = `${Math.round(left)}px`;
   anchorHost.style.display = "block";
 }
 
-function injectButtonIntoArticle(article: HTMLElement): void {
-  if (!autoInjectEnabled) return;
-  if (article.getAttribute(INJECTED_ATTR) === "true") return;
-
-  const replyBtn = article.querySelector<HTMLElement>('[data-testid="reply"]');
-  if (!replyBtn) return;
-
-  const actionGroup = replyBtn.closest('[role="group"]') ?? replyBtn.parentElement;
-  if (!actionGroup) return;
-
-  if (actionGroup.querySelector(`.${BTN_CLASS}`)) {
-    article.setAttribute(INJECTED_ATTR, "true");
-    return;
-  }
-
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = BTN_CLASS;
-  btn.title = "X Chat Buddy: Generate Reply";
-  btn.setAttribute("aria-label", "Generate AI reply for this post");
-  btn.appendChild(createEnvelopeReplySvg(18, false));
-
-  btn.addEventListener("click", async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    lastSelectedArticle = article;
-    const post = extractPostContext(article);
-    await chrome.runtime.sendMessage({ type: "SET_ACTIVE_POST", payload: post }).catch(() => {});
-    await panel.open(post, article);
-  });
-
-  const replyWrapper = replyBtn.parentElement;
-  if (replyWrapper && replyWrapper.parentElement === actionGroup) {
-    replyWrapper.insertAdjacentElement("afterend", btn);
-  } else {
-    actionGroup.appendChild(btn);
-  }
-
-  article.setAttribute(INJECTED_ATTR, "true");
-}
-
-let pendingArticles = new Set<HTMLElement>();
 let rafScheduled = false;
 
-function scheduleBatchUpdate(): void {
+function scheduleAnchorUpdate(): void {
   if (rafScheduled) return;
   rafScheduled = true;
-
   requestAnimationFrame(() => {
     rafScheduled = false;
-    if (autoInjectEnabled) {
-      const batch = Array.from(pendingArticles).slice(0, 15);
-      for (const article of batch) {
-        pendingArticles.delete(article);
-        injectButtonIntoArticle(article);
-      }
-    } else {
-      pendingArticles.clear();
-    }
-
     updateComposerAnchorPosition();
-
-    if (autoInjectEnabled && pendingArticles.size > 0) {
-      scheduleBatchUpdate();
-    }
   });
-}
-
-function scanForTweets(root: ParentNode = document): void {
-  if (autoInjectEnabled) {
-    const articles = root.querySelectorAll<HTMLElement>(`article[data-testid="tweet"]:not([${INJECTED_ATTR}])`);
-    for (const article of articles) {
-      pendingArticles.add(article);
-    }
-  }
-  scheduleBatchUpdate();
-}
-
-function removeInjectedButtons(): void {
-  document.querySelectorAll(`.${BTN_CLASS}`).forEach((el) => el.remove());
-  document
-    .querySelectorAll<HTMLElement>(`article[${INJECTED_ATTR}]`)
-    .forEach((el) => el.removeAttribute(INJECTED_ATTR));
 }
 
 async function init(): Promise<void> {
-  injectButtonStyles();
-  const settings = await getSettings();
-  autoInjectEnabled = settings.autoInjectButton;
-
-  if (autoInjectEnabled) {
-    scanForTweets();
-  }
   updateComposerAnchorPosition();
 
-  const observer = new MutationObserver((mutations) => {
-    for (const m of mutations) {
-      for (const node of m.addedNodes) {
-        if (node.nodeType !== Node.ELEMENT_NODE) continue;
-        const el = node as HTMLElement;
-        if (autoInjectEnabled && el.matches?.('article[data-testid="tweet"]')) {
-          pendingArticles.add(el);
-        } else if (autoInjectEnabled) {
-          const nested = el.querySelectorAll?.<HTMLElement>(
-            `article[data-testid="tweet"]:not([${INJECTED_ATTR}])`
-          );
-          nested?.forEach((a) => pendingArticles.add(a));
-        }
-      }
-    }
-    scheduleBatchUpdate();
+  const observer = new MutationObserver(() => {
+    scheduleAnchorUpdate();
   });
-
   observer.observe(document.body, { childList: true, subtree: true });
 
   document.addEventListener("focusin", (e) => {
@@ -371,26 +256,13 @@ async function init(): Promise<void> {
     if (composer) {
       activeComposerEl = composer;
     }
-    scheduleBatchUpdate();
+    scheduleAnchorUpdate();
   });
 
-  window.addEventListener("scroll", scheduleBatchUpdate, { passive: true });
-  window.addEventListener("resize", scheduleBatchUpdate, { passive: true });
-
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.xrb_settings?.newValue) {
-      const next = changes.xrb_settings.newValue as { autoInjectButton?: boolean };
-      const enabled = next.autoInjectButton ?? true;
-      if (enabled !== autoInjectEnabled) {
-        autoInjectEnabled = enabled;
-        if (enabled) {
-          scanForTweets();
-        } else {
-          removeInjectedButtons();
-        }
-      }
-    }
-  });
+  document.addEventListener("input", scheduleAnchorUpdate, { passive: true });
+  document.addEventListener("keyup", scheduleAnchorUpdate, { passive: true });
+  window.addEventListener("scroll", scheduleAnchorUpdate, { passive: true });
+  window.addEventListener("resize", scheduleAnchorUpdate, { passive: true });
 
   chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
     (async () => {
