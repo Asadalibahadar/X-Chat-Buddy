@@ -105,18 +105,24 @@ const PANEL_STYLES = `
   .brand {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     font-weight: 600;
     font-size: 13px;
     color: #0f172a;
+    white-space: nowrap;
+    min-width: 0;
   }
   .badge {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 500;
     color: #475569;
     background: #e2e8f0;
-    padding: 2px 7px;
+    padding: 2px 6px;
     border-radius: 999px;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .header-actions {
     display: flex;
@@ -381,6 +387,8 @@ export class InlineReplyPanel {
     this.render();
   }
 
+  private maxPanelHeightPx: number | null = null;
+
   private applyHostPosition(): void {
     if (!this.host) return;
     if (!this.anchorRect) {
@@ -388,6 +396,7 @@ export class InlineReplyPanel {
       this.host.style.top = "";
       this.host.style.right = "20px";
       this.host.style.bottom = "20px";
+      this.maxPanelHeightPx = null;
       return;
     }
 
@@ -399,12 +408,18 @@ export class InlineReplyPanel {
     this.host.style.right = "auto";
     this.host.style.left = `${Math.round(left)}px`;
 
-    if (spaceBelow >= 240 || spaceBelow >= spaceAbove) {
+    // Place above the icon if below has limited space (< 360px) and above has more room
+    const placeBelow = spaceBelow >= 360 || spaceBelow >= spaceAbove;
+    if (placeBelow) {
+      const top = Math.max(12, Math.min(window.innerHeight - 200, this.anchorRect.bottom + 8));
       this.host.style.bottom = "auto";
-      this.host.style.top = `${Math.round(Math.min(window.innerHeight - 220, this.anchorRect.bottom + 8))}px`;
+      this.host.style.top = `${Math.round(top)}px`;
+      this.maxPanelHeightPx = Math.max(180, window.innerHeight - top - 12);
     } else {
+      const bottom = Math.max(12, window.innerHeight - this.anchorRect.top + 8);
       this.host.style.top = "auto";
-      this.host.style.bottom = `${Math.round(Math.max(12, window.innerHeight - this.anchorRect.top + 8))}px`;
+      this.host.style.bottom = `${Math.round(bottom)}px`;
+      this.maxPanelHeightPx = Math.max(180, window.innerHeight - bottom - 12);
     }
   }
 
@@ -475,6 +490,9 @@ export class InlineReplyPanel {
 
     const panel = document.createElement("section");
     panel.className = this.minimalMode ? "panel minimal" : "panel";
+    if (this.maxPanelHeightPx !== null) {
+      panel.style.maxHeight = `${Math.round(this.maxPanelHeightPx)}px`;
+    }
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", "X Chat Buddy Reply Generator");
 
