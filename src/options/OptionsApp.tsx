@@ -742,6 +742,18 @@ export function OptionsApp() {
             </button>
           </div>
         </dialog>
+
+        <footer className="pb-4 text-center text-xs text-slate-500">
+          Created by{" "}
+          <a
+            href="https://www.instagram.com/asadalibahadar"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-brand-700 hover:underline"
+          >
+            Asad Ali Bahadar
+          </a>
+        </footer>
       </div>
     </div>
   );

@@ -711,6 +711,18 @@ export function PopupApp() {
           </>
         )}
       </main>
+
+      <footer className="border-t border-slate-100 bg-slate-50 px-4 py-1.5 text-center text-[11px] text-slate-500">
+        Created by{" "}
+        <a
+          href="https://www.instagram.com/asadalibahadar"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-brand-700 hover:underline"
+        >
+          Asad Ali Bahadar
+        </a>
+      </footer>
     </div>
   );
 }

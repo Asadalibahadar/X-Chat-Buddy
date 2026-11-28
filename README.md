@@ -75,3 +75,9 @@ npm run package
 ├── options.html
 └── vite.*.config.ts
 ```
+
+---
+
+## Credits
+
+Created by **[Asad Ali Bahadar](https://www.instagram.com/asadalibahadar)**
