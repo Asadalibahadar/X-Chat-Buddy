@@ -61,6 +61,14 @@ function classifyHttpError(status: number, bodyText: string): AIClientError {
     );
   }
   if (status === 429) {
+    const isQuotaExhausted = /credit|quota|billing|exceeded your current quota/i.test(detail);
+    if (isQuotaExhausted) {
+      return new AIClientError(
+        `No API credits remaining (429).${detail ? ` ${detail}` : ""} Add billing credits to this provider, or switch to a free-tier provider (Google Gemini, Groq, or OpenRouter).`,
+        "RATE_LIMIT",
+        status
+      );
+    }
     return new AIClientError(
       `Rate limit reached (429). Please wait a moment and try again.${detail ? ` ${detail}` : ""}`,
       "RATE_LIMIT",
@@ -90,7 +98,9 @@ async function fetchJsonWithRetry(url: string, init: RequestInit): Promise<unkno
       if (!response.ok) {
         const bodyText = await response.text().catch(() => "");
         const err = classifyHttpError(response.status, bodyText);
-        const isRetryable = response.status === 429 || response.status >= 500;
+        const isQuotaError = /No API credits remaining/i.test(err.message);
+        const isRetryable =
+          !isQuotaError && (response.status === 429 || response.status >= 500);
         if (isRetryable && attempt < MAX_RETRIES) {
           await sleep(800 * Math.pow(2, attempt));
           continue;
@@ -160,6 +170,7 @@ function getCandidateModels(config: ProviderConfig): string[] {
 
 function isModelLevelFailure(err: unknown): boolean {
   if (!(err instanceof AIClientError)) return false;
+  if (/No API credits remaining/i.test(err.message)) return false;
   // Fall back to next free/available model on 400/404/429 (e.g., model unavailable on free tier)
   return err.status === 400 || err.status === 404 || err.status === 429;
 }
