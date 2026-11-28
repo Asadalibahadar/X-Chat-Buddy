@@ -6,7 +6,7 @@ import type {
   ReplyCustomization,
   RuntimeResponse,
 } from "../../types";
-import { isValidHttpUrl } from "../../utils/sanitize";
+import { isValidHttpUrl, normalizeApiKey } from "../../utils/sanitize";
 import { buildHumanReplyPrompt, parseRepliesResponse } from "./promptEngine";
 import { getProviderAdapter } from "./providers";
 
@@ -158,14 +158,77 @@ function validateProviderConfig(config: ProviderConfig): void {
   }
 }
 
-function getCandidateModels(config: ProviderConfig): string[] {
+async function discoverAvailableModels(config: ProviderConfig): Promise<string[]> {
+  const baseUrl = (config.baseUrl || PROVIDER_CATALOG[config.id].defaultBaseUrl).replace(/\/+$/, "");
+  const cleanKey = normalizeApiKey(config.apiKey);
+
+  try {
+    if (config.id === "gemini") {
+      const res = await fetch(`${baseUrl}/models?key=${encodeURIComponent(cleanKey)}`);
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+      };
+      const names = (data.models ?? [])
+        .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
+        .map((m) => (m.name ?? "").replace(/^models\//, ""))
+        .filter((n) => n && !n.includes("embedding") && !n.includes("aqa") && !n.includes("imagen"));
+
+      // Prefer flash-lite / flash models first for fast free-tier replies
+      names.sort((a, b) => {
+        const score = (s: string) =>
+          (s.includes("flash") ? 0 : 10) + (s.includes("lite") ? 0 : 2) + (s.includes("exp") ? 5 : 0);
+        return score(a) - score(b);
+      });
+      return names.slice(0, 6);
+    }
+
+    if (
+      config.id === "groq" ||
+      config.id === "openrouter" ||
+      config.id === "huggingface" ||
+      config.id === "openai" ||
+      config.id === "custom"
+    ) {
+      const headers: Record<string, string> = {};
+      if (cleanKey) headers.Authorization = `Bearer ${cleanKey}`;
+      const res = await fetch(`${baseUrl}/models`, { headers });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { data?: Array<{ id?: string }> };
+      const ids = (data.data ?? [])
+        .map((m) => m.id ?? "")
+        .filter((id) => id && !id.includes("whisper") && !id.includes("tts") && !id.includes("embedding"));
+      if (config.id === "openrouter") {
+        const free = ids.filter((id) => id.endsWith(":free"));
+        if (free.length > 0) return free.slice(0, 6);
+      }
+      return ids.slice(0, 6);
+    }
+  } catch {
+    return [];
+  }
+
+  return [];
+}
+
+async function resolveCandidateModels(config: ProviderConfig): Promise<string[]> {
   const meta = PROVIDER_CATALOG[config.id];
   const explicit = config.model.trim();
-  if (explicit && explicit.toLowerCase() !== "auto") {
-    const rest = meta.fallbackModels.filter((m) => m !== explicit);
-    return [explicit, ...rest];
+  const baseCandidates =
+    explicit && explicit.toLowerCase() !== "auto"
+      ? [explicit, ...meta.fallbackModels.filter((m) => m !== explicit)]
+      : [...meta.fallbackModels];
+
+  // If explicit is auto or blank, also query live /models endpoint if needed
+  if (!explicit || explicit.toLowerCase() === "auto") {
+    const discovered = await discoverAvailableModels(config);
+    if (discovered.length > 0) {
+      const merged = [...discovered, ...baseCandidates.filter((m) => !discovered.includes(m))];
+      return merged;
+    }
   }
-  return meta.fallbackModels.length > 0 ? meta.fallbackModels : ["gpt-4o-mini"];
+
+  return baseCandidates.length > 0 ? baseCandidates : ["gpt-4o-mini"];
 }
 
 function isModelLevelFailure(err: unknown): boolean {
@@ -188,7 +251,7 @@ export async function generateHumanReplies(
 
   const adapter = getProviderAdapter(config.id);
   const prompt = buildHumanReplyPrompt(post, customization);
-  const candidates = getCandidateModels(config);
+  const candidates = await resolveCandidateModels(config);
   const expectedCount = Math.max(1, Math.min(5, customization.variations || 3));
 
   let lastError: unknown;
@@ -229,7 +292,7 @@ export async function testProviderConnection(
   validateProviderConfig(config);
 
   const adapter = getProviderAdapter(config.id);
-  const candidates = getCandidateModels(config);
+  const candidates = await resolveCandidateModels(config);
 
   let lastError: unknown;
   for (const model of candidates) {
